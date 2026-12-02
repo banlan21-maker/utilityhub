@@ -47,11 +47,11 @@ export const KEROSENE = {
 
 /** 계통한계가격(SMP) 원/kWh — 전력거래소 육지 월평균 (scripts/update-utility-prices.mjs 가 매월 갱신) */
 export const SMP = {
-  asOf: '2026-09',
+  asOf: '2026-11',
   source: '전력거래소 육지 SMP 월평균',
-  latest: 119.02,
+  latest: 134.17,
   /** 최근 12개월 단순 평균 */
-  avg12: 113.7,
+  avg12: 117.7,
 } as const;
 
 /** 태양광 판매 단가 — 사업용 계산 기본값 */
