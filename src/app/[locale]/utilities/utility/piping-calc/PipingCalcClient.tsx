@@ -11,6 +11,7 @@ import {
   FAMILIES, INCH, DRAIN_SIZES, IPC_DRAIN_SIZES, UNIT, pipeSpec, hasSize, minDrainSlope, ipcMinSlope, inPerFt, dropMm, slopeDenom,
   hydroVolume, truckPlan, velocity, smallestPipeFor, frictionKPaPer100m, dnOf, inchDims, type Family, type HydroLine, type PipeSpec,
 } from '@/lib/piping';
+import { PipeSection, SlopeElevation, type Material } from './PipeDrawings';
 import s from './piping.module.css';
 import { ui } from '@/app/components/ui';
 
@@ -28,13 +29,16 @@ const FAMILY_TEXT: Record<Family, [string, string, string, string]> = {
   copper: ['동관 ASTM B88', '미국 Type K·L·M', 'Copper tube', 'ASTM B88 Type K/L/M'],
   pvc: ['PVC ASTM D1785', '미국 Sch40·80', 'PVC pipe', 'ASTM D1785 Sch40/80'],
 };
+const MATERIAL: Record<Family, Material> = { spp: 'steel', spps: 'steel', asme: 'steel', sts: 'stainless', su: 'stainless', copper: 'copper', pvc: 'pvc' };
+/** in/ft 를 현장 표기로: 0.125 → 1/8"/ft (딱 떨어지지 않으면 소수) */
+const slopeIn = (den: number) => { const v = 12 / den; const f = [[1, 2], [1, 4], [1, 8], [1, 16], [3, 16], [3, 8]].find(([a, b]) => Math.abs(v - a / b) < 1e-6); return f ? `${f[0]}/${f[1]}"/ft` : `${(Math.round(v * 1000) / 1000)}"/ft`; };
 const ORDER_KO: Family[] = ['spp', 'spps', 'sts', 'su', 'asme', 'copper', 'pvc'];
 const ORDER_EN: Family[] = ['asme', 'copper', 'pvc', 'spp', 'spps', 'sts', 'su'];
 const PAGE_URL = 'https://www.theutilhub.com/{locale}/utilities/utility/piping-calc';
 
 const dec = (raw: string) => {
   const [int, ...d] = raw.replace(/[^0-9.]/g, '').split('.');
-  return d.length ? `${int}.${d.join('').slice(0, 3)}` : int;
+  return d.length ? `${int}.${d.join('').slice(0, 4)}` : int;
 };
 const num = (v: string) => Number(v) || 0;
 /** 규격 치수 표기: 1 → 1.0, 34 → 34.0 */
@@ -189,6 +193,8 @@ export default function PipingCalcClient({ seo }: { seo?: React.ReactNode }) {
     if (d) setDenomText(String(toUs ? Math.round((12 / d) * 1000) / 1000 : Math.round(12 / d)));
     if (dr) setDropText(String(Math.round((toUs ? dr / UNIT.mmPerIn : dr * UNIT.mmPerIn) * 100) / 100));
     setLines(ls => ls.map(x => ({ ...x, lenText: x.lengthM ? String(Math.round((toUs ? x.lengthM * UNIT.ftPerM : x.lengthM) * 10) / 10) : x.lenText })));
+    const choices = toUs ? [5, 6, 8, 10].map(v => v / UNIT.ftsPerMs) : [1.5, 2, 2.5, 3];
+    setVmax(choices.reduce((a, b) => (Math.abs(b - vmax) < Math.abs(a - vmax) ? b : a)));
     if (toUs && flowUnit !== 'gpm') { setFlowText(String(Math.round(lpmNow * UNIT.gpmPerLpm * 10) / 10)); setFlowUnit('gpm'); }
     if (!toUs && flowUnit === 'gpm') { setFlowText(String(Math.round(lpmNow * 10) / 10)); setFlowUnit('lpm'); }
   };
@@ -273,6 +279,17 @@ export default function PipingCalcClient({ seo }: { seo?: React.ReactNode }) {
                   <div className={s.stat}><div className={s.stat_num}>{us ? fx(spec.flowArea / (UNIT.mmPerIn ** 2), 3) : fx(spec.flowArea, 0)}</div><div className={s.stat_label}>{L('유로 단면적', 'Bore area')} {us ? 'in²' : '㎟'}</div></div>
                   <div className={s.stat}><div className={s.stat_num}>{us ? fx(spec.id, 1) : (family === 'su' ? '-' : FAMILIES[family].inch?.[size] ?? INCH[size] ?? '-')}</div><div className={s.stat_label}>{us ? L('내경 mm', 'ID mm') : L('인치', 'Inch')}</div></div>
                 </div>
+                <PipeSection
+                  od={spec.od}
+                  id={spec.id}
+                  material={MATERIAL[family]}
+                  odLabel={`OD ${dOD(spec)} ${lenU}`}
+                  idLabel={`ID ${dID(spec)}`}
+                  wallLabel={`${L('두께', 'Wall')} ${dT(spec)}`}
+                  title={`${familyName(family)} ${sizeName(family, size)} ${schName(sch)}`.trim()}
+                  note={L('단면 · 실제 비율', 'Section · to scale')}
+                  ariaLabel={L(`관 단면도: 외경 ${dOD(spec)}, 내경 ${dID(spec)}, 두께 ${dT(spec)} ${lenU}`, `Pipe cross-section: OD ${dOD(spec)}, ID ${dID(spec)}, wall ${dT(spec)} ${lenU}`)}
+                />
                 <button type="button" className={`${ui.button} ${ui.secondary} ${s.btn}`} onClick={() => copy(`${familyName(family)} ${sizeName(family, size)} ${schName(sch)}\n${L('외경', 'OD')} ${dOD(spec)} / ${L('두께', 'wall')} ${dT(spec)} / ${L('내경', 'ID')} ${dID(spec)} ${lenU}\n${wt(spec.kgPerM)} ${wtU}, ${L('물', 'water')} ${wat(spec.litersPerM)} ${watU}`)}>
                   <Copy size={16} />{copied || L('결과 복사', 'Copy')}
                 </button>
@@ -310,7 +327,7 @@ export default function PipingCalcClient({ seo }: { seo?: React.ReactNode }) {
               {chip(code, 'kr', switchCode, L('한국 기준', 'Korea'), L('기계설비 기술기준', 'mechanical code manual'))}
               {chip(code, 'ipc', switchCode, L('미국 IPC', 'US — IPC'), 'Table 704.1')}
             </div>
-            <div className={s.size_grid}>{drainSizes.map(z => chip(drainSize, z, setDrainSize, z, code === 'kr' ? `1/${minDrainSlope(z)}` : `${inPerFt(ipcMinSlope(z))}"/ft`))}</div>
+            <div className={s.size_grid}>{drainSizes.map(z => chip(drainSize, z, setDrainSize, z, code === 'kr' ? `1/${minDrainSlope(z)}` : slopeIn(ipcMinSlope(z))))}</div>
             <p className={s.hint}>{code === 'kr'
               ? L('칸 아래 숫자는 오·배수 수평관 최소 구배입니다(기계설비 기술기준 매뉴얼: 65A 이하 1/50, 80~150A 1/100, 200A 이상 1/200).', 'Minimum slope for horizontal waste pipes in the Korean mechanical code manual: ≤65A 1/50, 80–150A 1/100, ≥200A 1/200.')
               : L('미국 국제배관코드(IPC) Table 704.1: 2-1/2" 이하 1/4 inch/ft(2%), 3~6" 1/8 inch/ft(1%), 8" 이상 1/16 inch/ft(0.5%). 주(州)·시 개정판이 다를 수 있습니다.', 'International Plumbing Code Table 704.1: 2-1/2" and smaller 1/4 inch per foot (2%), 3" to 6" 1/8 inch per foot (1%), 8" and larger 1/16 inch per foot (0.5%). Check your state or local amendments; UPC jurisdictions may differ.')}</p>
@@ -343,19 +360,23 @@ export default function PipingCalcClient({ seo }: { seo?: React.ReactNode }) {
                 </div>
                 <div className={`${ui.notice} ${slopeOk ? ui.green : ui.red} ${s.judge}`}>
                   {slopeOk
-                    ? L(`✓ ${drainSize} 최소 구배 ${code === 'kr' ? `1/${minDen}` : `${inPerFt(minDen)}"/ft`} 이상입니다.`, `✓ Meets the ${drainSize} minimum of ${code === 'kr' ? `1/${minDen}` : `${inPerFt(minDen)} in/ft`}.`)
-                    : L(`✕ ${drainSize}는 최소 ${code === 'kr' ? `1/${minDen}` : `${inPerFt(minDen)}"/ft`}이 필요합니다. ${us ? `${fx(lenM * UNIT.ftPerM, 1)}ft` : `${fx(lenM, 1)}m`}라면 단차를 ${us ? `${fx(dropMm(lenM, minDen) / UNIT.mmPerIn, 2)}in` : `${fx(dropMm(lenM, minDen), 0)}mm`} 이상 주세요.`,
-                      `✕ ${drainSize} needs at least ${code === 'kr' ? `1/${minDen}` : `${inPerFt(minDen)} in/ft`}: a ${us ? `${fx(lenM * UNIT.ftPerM, 1)} ft` : `${fx(lenM, 1)} m`} run needs ${us ? `${fx(dropMm(lenM, minDen) / UNIT.mmPerIn, 2)} in` : `${fx(dropMm(lenM, minDen), 0)} mm`} of drop.`)}
+                    ? L(`✓ ${drainSize} 최소 구배 ${code === 'kr' ? `1/${minDen}` : slopeIn(minDen)} 이상입니다.`, `✓ Meets the ${drainSize} minimum of ${code === 'kr' ? `1/${minDen}` : slopeIn(minDen)}.`)
+                    : L(`✕ ${drainSize}는 최소 ${code === 'kr' ? `1/${minDen}` : slopeIn(minDen)}이 필요합니다. ${us ? `${fx(lenM * UNIT.ftPerM, 1)}ft` : `${fx(lenM, 1)}m`}라면 단차를 ${us ? `${fx(dropMm(lenM, minDen) / UNIT.mmPerIn, 2)}in` : `${fx(dropMm(lenM, minDen), 0)}mm`} 이상 주세요.`,
+                      `✕ ${drainSize} needs at least ${code === 'kr' ? `1/${minDen}` : slopeIn(minDen)}: a ${us ? `${fx(lenM * UNIT.ftPerM, 1)} ft` : `${fx(lenM, 1)} m`} run needs ${us ? `${fx(dropMm(lenM, minDen) / UNIT.mmPerIn, 2)} in` : `${fx(dropMm(lenM, minDen), 0)} mm`} of drop.`)}
                 </div>
-                <div className={s.viz}>
-                  <svg viewBox="0 0 400 130" role="img" aria-label={L('구배 그림', 'Slope sketch')}>
-                    <line x1={30} y1={40} x2={370} y2={40} className={s.sv_level} />
-                    <line x1={30} y1={40} x2={370} y2={90} className={s.sv_pipe} />
-                    <line x1={385} y1={40} x2={385} y2={90} className={s.sv_dim} />
-                    <text x={378} y={70} textAnchor="end" className={s.sv_text}>{us ? `${fx(drop / UNIT.mmPerIn, 1)}"` : `${fx(drop, 0)}mm`}</text>
-                    <text x={200} y={120} textAnchor="middle" className={s.sv_muted}>{us ? `${fx(lenM * UNIT.ftPerM, 1)} ft · ${fx(inPerFt(den), 3)} in/ft` : `${fx(lenM, 1)} m · 1/${fx(den, 0)}`} ({L('기울기는 과장해 그림', 'exaggerated')})</text>
-                  </svg>
-                </div>
+                <SlopeElevation
+                  pct={100 / den}
+                  minPct={100 / minDen}
+                  ok={slopeOk}
+                  runLabel={us ? `${fx(lenM * UNIT.ftPerM, 1)} ft` : `${fx(lenM, 1)} m`}
+                  dropLabel={us ? `${fx(drop / UNIT.mmPerIn, 2)}"` : `${fx(drop, 0)} mm`}
+                  slopeLabel={us ? `${slopeIn(den)} · ${fx(100 / den, 2)}%` : `1/${fx(den, 0)} · ${fx(100 / den, 2)}%`}
+                  minLabel={L(`최소 ${code === 'kr' ? `1/${minDen}` : slopeIn(minDen)}`, `min ${code === 'kr' ? `1/${minDen}` : slopeIn(minDen)}`)}
+                  flowLabel={L('흐름 →', 'FLOW →')}
+                  levelLabel={L('수평 기준', 'LEVEL')}
+                  note={L('기울기는 알아보기 쉽게 과장해 그림', 'slope exaggerated for clarity')}
+                  ariaLabel={L(`배수관 구배 그림: 길이 ${fx(lenM, 1)}m, 단차 ${fx(drop, 0)}mm`, `Drain slope drawing: ${fx(lenM * UNIT.ftPerM, 1)} ft run, ${fx(drop / UNIT.mmPerIn, 2)} in drop`)}
+                />
                 <p className={s.hint}>{L('기준은 건물 안 오·배수 수평관입니다. 우수관·에어컨 드레인은 설계도서와 제조사 설치 설명서를 따르세요.', 'Applies to horizontal drainage piping inside buildings. Storm drains and condensate lines follow their own rules and the drawings.')}</p>
               </>
             )}

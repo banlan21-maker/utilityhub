@@ -62,12 +62,64 @@
 
 .btn { align-self: flex-start; }
 
-.viz { background: var(--background); border: 1px solid var(--border); border-radius: 0.9rem; padding: 0.5rem; }
-.viz svg { width: 100%; height: auto; display: block; }
-.sv_pipe { stroke: var(--pp-pipe); stroke-width: 10; stroke-linecap: round; fill: none; }
-.sv_level { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 4 3; }
-.sv_dim { stroke: var(--text-secondary); stroke-width: 1.2; fill: none; }
-.sv_text { fill: var(--text-primary); font-size: 12px; font-weight: 700; }
+/* ── 그림 (관 단면도·구배 입면도) ── */
+.viz {
+  --viz-bg: var(--background);
+  --pp-wall: #cbd5e1;
+  --pp-hatch: #64748b;
+  --pp-water-hi: #e0f2fe;
+  --pp-water-lo: #7dd3fc;
+  --pp-steel-rod: #64748b;
+  background: var(--viz-bg);
+  border: 1px solid var(--border);
+  border-radius: 0.9rem;
+  padding: 0.6rem;
+}
+.viz svg { width: 100%; max-width: 560px; height: auto; display: block; margin: 0 auto; }
+.viz_bad { border-color: var(--tint-red-border); }
+
+/* 재질별 단면 색 */
+.mat_steel { --pp-wall: #cbd5e1; --pp-hatch: #64748b; }
+.mat_stainless { --pp-wall: #e5e7eb; --pp-hatch: #9ca3af; }
+.mat_copper { --pp-wall: #f6c48f; --pp-hatch: #b45309; }
+.mat_pvc { --pp-wall: #f1f5f9; --pp-hatch: #94a3b8; }
+:global([data-theme='dark']) .viz { --pp-water-hi: #1e3a5f; --pp-water-lo: #0c4a6e; --pp-steel-rod: #94a3b8; }
+:global([data-theme='dark']) .mat_steel { --pp-wall: #475569; --pp-hatch: #a3b1c6; }
+:global([data-theme='dark']) .mat_stainless { --pp-wall: #52525b; --pp-hatch: #d4d4d8; }
+:global([data-theme='dark']) .mat_copper { --pp-wall: #7c2d12; --pp-hatch: #fbbf24; }
+:global([data-theme='dark']) .mat_pvc { --pp-wall: #64748b; --pp-hatch: #e2e8f0; }
+
+.sv_wall { fill: var(--pp-wall); }
+.sv_hatch { stroke: var(--pp-hatch); stroke-width: 1.3; }
+.sv_edge { fill: none; stroke: var(--text-primary); stroke-width: 1.6; }
+.sv_water_hi { stop-color: var(--pp-water-hi); }
+.sv_water_lo { stop-color: var(--pp-water-lo); }
+.sv_center { stroke: var(--text-muted); stroke-width: 0.9; stroke-dasharray: 12 3 2 3; }
+.sv_arrow { fill: var(--text-secondary); }
+.sv_dim { stroke: var(--text-secondary); stroke-width: 1.1; fill: none; }
+.sv_dim_bad { stroke: var(--tint-red-fg); stroke-width: 1.3; fill: none; }
+.sv_ext { stroke: var(--text-muted); stroke-width: 0.8; }
+.sv_leader { fill: none; stroke: var(--text-secondary); stroke-width: 1; }
+.sv_dot { fill: var(--text-secondary); }
+.sv_text { fill: var(--text-primary); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sv_text_bad { fill: var(--tint-red-fg); font-size: 13px; font-weight: 800; }
+.sv_title { fill: var(--text-primary); font-size: 12px; font-weight: 800; letter-spacing: 0.04em; }
 .sv_muted { fill: var(--text-muted); font-size: 11px; font-weight: 600; }
+/* 글자가 선 위에 올라가도 읽히게 바탕색 테두리 */
+.sv_text, .sv_text_bad, .sv_muted, .sv_title, .sv_min_text { paint-order: stroke; stroke: var(--viz-bg); stroke-width: 4px; stroke-linejoin: round; }
+
+/* 구배 입면도 */
+.sv_slab { stroke: var(--text-secondary); stroke-width: 1.4; }
+.sv_hatch_slab { stroke: var(--text-muted); stroke-width: 1; }
+.sv_rod { stroke: var(--pp-steel-rod); stroke-width: 1.6; }
+.sv_clevis { fill: none; stroke: var(--pp-steel-rod); stroke-width: 2; stroke-linejoin: round; }
+.sv_nut { fill: var(--pp-steel-rod); }
+.sv_level { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 5 4; }
+.sv_pipe { stroke: var(--pp-pipe); stroke-width: 15; stroke-linecap: butt; fill: none; }
+.sv_pipe_in { stroke: var(--pp-water-lo); stroke-width: 8; stroke-linecap: butt; fill: none; opacity: 0.9; }
+.sv_pipe_end { fill: var(--viz-bg); stroke: var(--pp-pipe); stroke-width: 3; }
+.sv_flow { fill: none; stroke: var(--viz-bg); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sv_min { stroke: var(--tint-red-fg); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.sv_min_text { fill: var(--tint-red-fg); font-size: 11px; font-weight: 700; }
 
 .disclaimer { font-size: 0.8rem; color: var(--text-muted); line-height: 1.6; text-align: center; word-break: keep-all; }

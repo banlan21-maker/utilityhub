@@ -15,7 +15,7 @@ export async function generateMetadata({
   const isKo = locale === 'ko';
   const title = isKo
     ? '배관 종합 계산기 — 강관·동관·PVC 규격표, 구배, 수압, 유속 | Utility Hub'
-    : 'Pipe Size Chart & Calculator: Steel, Copper, PVC | Utility Hub';
+    : 'Pipe Size Calculator & Chart: Steel, Copper, PVC | Utility Hub';
   const description = isKo
     ? 'SPP·SPPS Sch40/80·스테인리스 Sch10S·Su관·ASME 외경·두께·내경·kg/m를 호칭별로 조회하고, 관경별 최소 구배 판정, 관경이 섞인 수압 테스트 물량, 유량별 유속과 관경을 계산합니다.'
     : 'Free pipe chart: OD, ID, wall and weight for steel, copper K/L/M and PVC. Plus IPC drain slope, hydro-test gallons and GPM pipe sizing with friction loss.';
