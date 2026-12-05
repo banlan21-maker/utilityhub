@@ -1,3 +1,4 @@
+import { robotsFor, languagesFor } from '@/lib/toolIndexing';
 import type { Metadata } from 'next';
 import BurnMessageClient from './BurnMessageClient';
 import ToolJsonLd from '@/app/components/ToolJsonLd';
@@ -22,13 +23,10 @@ export async function generateMetadata({
   return {
     title,
     description,
+    robots: robotsFor('/utilities/security/burn-message', locale),
     alternates: {
       canonical,
-      languages: {
-        ko: 'https://www.theutilhub.com/ko/utilities/security/burn-message',
-        en: 'https://www.theutilhub.com/en/utilities/security/burn-message',
-        'x-default': 'https://www.theutilhub.com/ko/utilities/security/burn-message',
-      },
+      languages: languagesFor('/utilities/security/burn-message'),
     },
     openGraph: {
       title,

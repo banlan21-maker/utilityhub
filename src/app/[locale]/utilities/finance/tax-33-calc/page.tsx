@@ -1,3 +1,4 @@
+import { robotsFor, languagesFor } from '@/lib/toolIndexing';
 import type { Metadata } from 'next';
 import Tax33CalcClient from './Tax33CalcClient';
 import SeoSection from '@/app/components/SeoSection';
@@ -24,13 +25,10 @@ export async function generateMetadata({
   return {
     title,
     description,
+    robots: robotsFor('/utilities/finance/tax-33-calc', locale),
     alternates: {
       canonical,
-      languages: {
-        ko: `${BASE}/ko${PATH}`,
-        en: `${BASE}/en${PATH}`,
-        'x-default': `${BASE}/ko${PATH}`,
-      },
+      languages: languagesFor('/utilities/finance/tax-33-calc'),
     },
     openGraph: {
       title,

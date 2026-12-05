@@ -1,3 +1,4 @@
+import { robotsFor, languagesFor } from '@/lib/toolIndexing';
 import type { Metadata } from 'next';
 import SmartPercentClient from './SmartPercentClient';
 import ToolJsonLd from '@/app/components/ToolJsonLd';
@@ -20,13 +21,10 @@ export async function generateMetadata({
   return {
     title,
     description,
+    robots: robotsFor('/utilities/finance/smart-percent', locale),
     alternates: {
       canonical,
-      languages: {
-        ko: 'https://www.theutilhub.com/ko/utilities/finance/smart-percent',
-        en: 'https://www.theutilhub.com/en/utilities/finance/smart-percent',
-        'x-default': 'https://www.theutilhub.com/ko/utilities/finance/smart-percent',
-      },
+      languages: languagesFor('/utilities/finance/smart-percent'),
     },
     openGraph: {
       title,

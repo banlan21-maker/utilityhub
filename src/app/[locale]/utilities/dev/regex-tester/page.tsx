@@ -1,3 +1,4 @@
+import { robotsFor, languagesFor } from '@/lib/toolIndexing';
 import type { Metadata } from 'next';
 import RegexTesterClient from './RegexTesterClient';
 import ToolJsonLd from '@/app/components/ToolJsonLd';
@@ -19,13 +20,10 @@ export async function generateMetadata({
   return {
     title,
     description,
+    robots: robotsFor('/utilities/dev/regex-tester', locale),
     alternates: {
       canonical,
-      languages: {
-        ko: 'https://www.theutilhub.com/ko/utilities/dev/regex-tester',
-        en: 'https://www.theutilhub.com/en/utilities/dev/regex-tester',
-        'x-default': 'https://www.theutilhub.com/ko/utilities/dev/regex-tester',
-      },
+      languages: languagesFor('/utilities/dev/regex-tester'),
     },
     openGraph: { title, description, url: canonical, siteName: 'Utility Hub', locale: isKo ? 'ko_KR' : 'en_US', type: 'website' },
     twitter: { card: 'summary_large_image', title, description },

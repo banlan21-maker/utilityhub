@@ -72,7 +72,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   // Individual tool pages
   for (const tool of tools) {
-    if (!tool.available) continue;
+    if (!tool.available || tool.noindex) continue;
     const lastMod = latest(baseline[tool.href], changed((h) => h === tool.href));
     for (const locale of tool.koOnly ? (['ko'] as const) : LOCALES) {
       entries.push({

@@ -1,3 +1,4 @@
+import { robotsFor, languagesFor } from '@/lib/toolIndexing';
 import type { Metadata } from 'next';
 import DdayCalcClient from './DdayCalcClient';
 import ToolJsonLd from '@/app/components/ToolJsonLd';
@@ -19,13 +20,10 @@ export async function generateMetadata({
   return {
     title,
     description,
+    robots: robotsFor('/utilities/lifestyle/dday-calc', locale),
     alternates: {
       canonical,
-      languages: {
-        ko: 'https://www.theutilhub.com/ko/utilities/lifestyle/dday-calc',
-        en: 'https://www.theutilhub.com/en/utilities/lifestyle/dday-calc',
-        'x-default': 'https://www.theutilhub.com/ko/utilities/lifestyle/dday-calc',
-      },
+      languages: languagesFor('/utilities/lifestyle/dday-calc'),
     },
     openGraph: { title, description, url: canonical, siteName: 'Utility Hub', locale: isKo ? 'ko_KR' : 'en_US', type: 'website' },
     twitter: { card: 'summary_large_image', title, description },

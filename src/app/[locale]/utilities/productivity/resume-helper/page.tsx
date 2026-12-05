@@ -1,3 +1,4 @@
+import { robotsFor } from '@/lib/toolIndexing';
 import type { Metadata } from 'next';
 import ResumeHelperClient from './ResumeHelperClient';
 import SeoSection from '@/app/components/SeoSection';
@@ -18,8 +19,8 @@ export async function generateMetadata({
   return {
     title,
     description,
-    // 한국어 전용 도구: 영문 페이지는 색인하지 않는다 (사이트맵에서도 제외)
-    robots: isKo ? undefined : { index: false, follow: true },
+    // 한국어 전용 도구: 영문 페이지는 색인하지 않는다 (레지스트리 koOnly — 사이트맵에서도 제외)
+    robots: robotsFor('/utilities/productivity/resume-helper', locale),
     alternates: {
       canonical,
       languages: {

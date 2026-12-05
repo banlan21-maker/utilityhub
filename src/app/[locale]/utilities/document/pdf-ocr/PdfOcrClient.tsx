@@ -79,7 +79,8 @@ export default function PdfOcrClient({ seo }: { seo?: React.ReactNode }) {
   }, []);
 
   const estimateOutputSize = (f: File, numPages: number, sc: number) => {
-    const kbPerPage = sc === 1.0 ? 200 : sc === 2.0 ? 500 : 900;
+    // 페이지당 대략 크기 (이미지 넓이에 비례해 커진다). 예전엔 1.5× 가 3.0× 와 같은 900KB 로 잡혔다
+    const kbPerPage = sc <= 1.0 ? 200 : sc <= 1.5 ? 300 : sc <= 2.0 ? 500 : 900;
     const estimatedKB = kbPerPage * numPages;
     const estimatedMB = (estimatedKB / 1024).toFixed(1);
     return isKo

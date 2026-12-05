@@ -3,6 +3,7 @@ import PdfOcrClient from './PdfOcrClient';
 import ToolJsonLd from '@/app/components/ToolJsonLd';
 import SeoSection from '@/app/components/SeoSection';
 import { SEO } from './seo-content';
+import OcrReference from './OcrReference';
 
 export async function generateMetadata({
   params,
@@ -124,7 +125,7 @@ export default async function PdfOcrPage({ params }: { params: Promise<{ locale:
       ) : (
         <ToolJsonLd href="/utilities/document/pdf-ocr" />
       )}
-      <PdfOcrClient seo={<SeoSection ko={SEO.ko} en={SEO.en} />} />
+      <PdfOcrClient seo={<><OcrReference locale={locale} /><SeoSection ko={SEO.ko} en={SEO.en} /></>} />
     </>
   );
 }

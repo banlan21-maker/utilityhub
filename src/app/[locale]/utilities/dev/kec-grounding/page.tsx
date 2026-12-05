@@ -1,3 +1,4 @@
+import { robotsFor, languagesFor } from '@/lib/toolIndexing';
 import type { Metadata } from 'next';
 import KecGroundingClient from './KecGroundingClient';
 import ToolJsonLd from '@/app/components/ToolJsonLd';
@@ -19,13 +20,10 @@ export async function generateMetadata({
   return {
     title,
     description,
+    robots: robotsFor('/utilities/dev/kec-grounding', locale),
     alternates: {
       canonical,
-      languages: {
-        ko: 'https://www.theutilhub.com/ko/utilities/dev/kec-grounding',
-        en: 'https://www.theutilhub.com/en/utilities/dev/kec-grounding',
-        'x-default': 'https://www.theutilhub.com/ko/utilities/dev/kec-grounding',
-      },
+      languages: languagesFor('/utilities/dev/kec-grounding'),
     },
     openGraph: { title, description, url: canonical, siteName: 'Utility Hub', locale: isKo ? 'ko_KR' : 'en_US', type: 'website' },
     twitter: { card: 'summary_large_image', title, description },

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import TileVisualizerClient from './TileVisualizerClient';
 import SeoSection from '@/app/components/SeoSection';
 import { SEO } from './seo-content';
+import TileReference from './TileReference';
 
 const BASE = 'https://www.theutilhub.com';
 const PATH = '/utilities/design/tile-visualizer';
@@ -96,7 +97,7 @@ export default async function TileVisualizerPage({
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareSchema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
-      <TileVisualizerClient seo={<SeoSection ko={SEO.ko} en={SEO.en} faqSchema={false} />} />
+      <TileVisualizerClient seo={<><TileReference locale={locale} /><SeoSection ko={SEO.ko} en={SEO.en} faqSchema={false} /></>} />
     </>
   );
 }

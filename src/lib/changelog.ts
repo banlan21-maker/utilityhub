@@ -13,6 +13,10 @@ export interface ChangeEntry {
 }
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-05', type: 'update', href: '/utilities/design/tile-visualizer', ko: '욕실 타일 시뮬레이터 — 크기별 1㎡ 장수, 벽·바닥 한 면 장수와 자르는 장수, 줄눈재 소요량 기준표', en: 'Bathroom Tile Visualizer — tiles per m², per-wall counts and cuts, grout quantity charts' },
+  { date: '2026-12-05', type: 'update', href: '/utilities/lifestyle/coffee-yield-calc', ko: '커피 브루잉 수율 계산기 — 원두량별 물 양, 핸드드립·에스프레소 추출 수율 기준표', en: 'Coffee Brew Yield Calculator — water by dose, filter and espresso extraction yield charts' },
+  { date: '2026-12-05', type: 'update', href: '/utilities/lifestyle/pet-calorie', ko: '반려동물 칼로리 계산기 — 개·고양이 체중별 하루 칼로리 기준표', en: 'Pet Calorie Calculator — daily calorie charts for dogs and cats by weight' },
+  { date: '2026-12-05', type: 'fix', href: '/utilities/document/pdf-ocr', ko: 'PDF 검색 변환기 — 품질별 해상도·글자 크기 기준표, 표준 품질 결과 크기 예상 오류 수정', en: 'PDF OCR — resolution and text size chart, fixed the file size estimate for Standard quality' },
   { date: '2026-12-05', type: 'new', href: '/utilities/utility/paint-calc', ko: '도장 계산기 — 이슬점 도장 판정, 도막 두께 WFT·DFT, 도료 소요량·통 수, 2액형 혼합비, 재도장 시각', en: 'Paint Calculator — dew point check, WFT/DFT, paint coverage and cans, two-part mixing, recoat window' },
   { date: '2026-12-05', type: 'update', href: '/utilities/utility/metal-weight-calc', ko: '금속 중량 계산기 — 도장 면적으로 바로 도료 소요량 계산 (도장 계산기 연결)', en: 'Metal Weight Calculator — send the paint area straight to the Paint Calculator' },
   { date: '2026-12-05', type: 'fix', href: '/utilities/utility/cable-tray-calc', ko: '케이블 트레이 가공 계산기 — 일자 절개 틈 값 정정, 가공할 수 없는 치수·단위 착각 안내', en: 'Cable Tray Calculator — corrected slit gap value, warnings for impossible dimensions and unit mix-ups' },
