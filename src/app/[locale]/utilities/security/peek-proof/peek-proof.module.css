@@ -4,6 +4,11 @@
 }
 
 .container {
+  /* 편집기는 늘 어두운 바탕 — 테마와 무관하게 같은 색 */
+  --pp-bg: #0f172a;
+  --pp-focus: #10b981;
+  --pp-adjacent: #cbd5e1;
+  --pp-masked: #94a3b8;
   max-width: var(--tool-width);
   margin: 0 auto;
   width: 100%;
@@ -20,7 +25,7 @@
   display: grid;
   grid-template-columns: 280px 1fr;
   gap: 1.5rem;
-  align-items: start;
+  align-items: stretch;
 }
 
 /* ── Settings panel (left) — 카드 모양은 ui.card ── */
@@ -104,9 +109,22 @@
   height: 12px;
   border-radius: 50%;
 }
-.zone_dot_focus { background: #10b981; }
-.zone_dot_adjacent { background: #cbd5e1; }
-.zone_dot_masked { background: #94a3b8; filter: blur(1.5px); }
+.zone_dot_focus { background: var(--pp-focus); }
+.zone_dot_adjacent { background: var(--pp-adjacent); filter: blur(0.6px); }
+.zone_dot_masked { background: var(--pp-masked); filter: blur(1.5px); }
+.check_row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.check_row input { width: 18px; height: 18px; accent-color: var(--color-primary); cursor: pointer; }
+.idle_row { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.75rem; }
+.idle_select { min-height: 40px; font-size: 0.85rem; }
 
 .stack { flex-direction: column; }
 .info_box_title {
@@ -188,13 +206,12 @@
 .mirror {
   position: relative;
   width: 100%;
+  flex: 1;
   min-height: 420px;
-  height: 55vh;
-  max-height: 70vh;
-  background: #0f172a;
+  background: var(--pp-bg);
 }
 @media (max-width: 768px) {
-  .mirror { min-height: 320px; height: 50vh; }
+  .mirror { flex: none; min-height: 320px; height: 55vh; }
 }
 
 /* shared font box — applied to BOTH layers (identical metrics) */
@@ -210,39 +227,37 @@
   tab-size: 4;
   -moz-tab-size: 4;
   padding: 2rem;
-  white-space: pre;
+  font-weight: 400;
+  font-variant-ligatures: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  /* 스크롤바 자리를 모든 층에서 똑같이 비워 둬야 줄바꿈 위치가 같다 */
+  scrollbar-gutter: stable;
   box-sizing: border-box;
 }
 @media (max-width: 768px) {
   .layer { padding: 1.5rem; }
 }
 
-/* back: visual layer (div) */
+/* 표시 층 3장 — 굵기는 바꾸지 않는다 (줄바꿈 위치가 달라짐) */
 .visual {
   overflow: hidden;
   pointer-events: none;
-  background: #0f172a;
+  background: var(--pp-bg);
   z-index: 1;
-  touch-action: pan-y;
+  transition: filter 0.2s ease;
 }
-.vline {
-  transition: filter 0.2s ease, color 0.2s ease, opacity 0.2s ease;
-  min-height: 1.8em;
-}
-.vline_focus {
-  color: #10b981;
-  font-weight: 500;
-  filter: none;
-  opacity: 1;
-}
-.vline_adjacent {
-  color: #cbd5e1;
-  opacity: 0.85;
-  filter: none;
-}
-.vline_masked {
-  color: var(--text-muted);
-  opacity: 0.4;
+.v_masked { color: var(--pp-masked); opacity: 0.55; }
+.v_adjacent { color: var(--pp-adjacent); opacity: 0.8; }
+.v_focus { color: var(--pp-focus); }
+
+/* 커서 화면 줄을 재는 숨은 층 */
+.measure {
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 0;
 }
 
 /* front: input layer (textarea) — transparent text, visible caret */
@@ -250,14 +265,35 @@
   z-index: 2;
   color: transparent;
   background: transparent;
-  caret-color: #10b981;
+  caret-color: var(--pp-focus);
   resize: none;
   outline: none;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   -webkit-text-fill-color: transparent;
 }
 .input::placeholder {
   color: transparent;
+}
+
+/* 패닉 중 안내 (입력은 계속됨) */
+.panic_notice {
+  position: absolute;
+  top: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  pointer-events: none;
+  padding: 0.35rem 0.85rem;
+  border-radius: 9999px;
+  background: rgba(220, 38, 38, 0.9);
+  color: white;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  max-width: calc(100% - 1.5rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* empty hint */
@@ -270,7 +306,7 @@
   justify-content: center;
   padding: 2rem;
   text-align: center;
-  color: #94a3b8; /* 항상 어두운 편집기 위 */
+  color: var(--pp-masked); /* 항상 어두운 편집기 위 */
   font-size: 0.95rem;
   pointer-events: none;
   line-height: 1.6;

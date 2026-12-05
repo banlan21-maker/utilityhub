@@ -71,7 +71,7 @@ export default function Header() {
           `}</style>
           <button
             onClick={toggleTheme}
-            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-label={isDark ? nav('themeToLight') : nav('themeToDark')}
             style={{
               padding: '0.45rem 0.6rem',
               fontSize: '1rem',
