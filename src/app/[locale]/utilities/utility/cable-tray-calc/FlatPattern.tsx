@@ -20,7 +20,7 @@ function Dim({ x1, x2, y, label, tick = 6 }: { x1: number; x2: number; y: number
  * 꺾임 1곳 마킹 상세 — 실제 비율(가로·세로 같은 축척).
  * 상하: 측면 레일을 옆에서 본 모습. 좌우: 바닥판을 위에서 본 모습.
  */
-export function BendDetail({ bend, direction, isKo }: { bend: BendCut; direction: BendDirection; isKo: boolean }) {
+export function BendDetail({ bend, name, direction, isKo }: { bend: BendCut; name: string; direction: BendDirection; isKo: boolean }) {
   const ref = bend.depthMm;
   const half = bend.halfMm;
   const windowMm = Math.max(half * 4, ref * 2.4, 160);
@@ -48,8 +48,8 @@ export function BendDetail({ bend, direction, isKo }: { bend: BendCut; direction
 
   return (
     <svg viewBox={`0 0 ${VB_W} ${VB_H}`} className={s.pattern_svg} role="img"
-      aria-label={isKo ? `꺾임 ${bend.index} 마킹 상세도` : `Bend ${bend.index} marking detail`}>
-      <text x={left} y={16} className={s.pattern_title}>{stockLabel}</text>
+      aria-label={isKo ? `${name} 마킹 상세도` : `${name} marking detail`}>
+      <text x={left} y={16} className={s.pattern_title}>{name} — {stockLabel}</text>
       <text x={right} y={16} textAnchor="end" className={s.pattern_note}>{isKo ? '실제 비율' : 'True proportion'}</text>
 
       <rect x={left} y={top} width={right - left} height={depthPx} className={s.stock} />
@@ -103,39 +103,77 @@ export function BendDetail({ bend, direction, isKo }: { bend: BendCut; direction
   );
 }
 
-/** 전체 구간 개략도 (축척 아님): 꺾임 ①·② 위치와 마킹 간격 A */
-export function SegmentOverview({ bends, markingAmm, direction, isKo }: {
-  bends: [BendCut, BendCut]; markingAmm: number; direction: BendDirection; isKo: boolean;
+/**
+ * 펼친 자재 위 마킹 개략도 (길이 축척 아님, V 모양은 실제 각도).
+ * 상하: 옆에서 본 레일 — 시작·끝 꺾임의 V-컷과 일자 절개를 한 그림에.
+ * 좌우: 위에서 본 바닥판 — 크기가 같고 방향만 반대인 V 두 개(대칭).
+ */
+export function SegmentOverview({ bends, names, angleDeg, markingAmm, direction, isKo }: {
+  bends: [BendCut, BendCut]; names: [string, string]; angleDeg: number; markingAmm: number; direction: BendDirection; isKo: boolean;
 }) {
-  const y = 60;
-  const x1 = 90, x2 = 270;
-  const kindLabel = (b: BendCut) => {
-    if (b.kind === 'slit') return isKo ? '일자 절개' : 'Slit';
-    if (direction === 'horizontal') {
-      return b.innerRail === 'toward'
-        ? (isKo ? 'V-컷 · 이동 쪽 레일 절단' : 'V-cut · cut rail on offset side')
-        : (isKo ? 'V-컷 · 반대쪽 레일 절단' : 'V-cut · cut opposite rail');
-    }
-    return 'V-컷';
-  };
+  const t = Math.tan((Math.min(angleDeg, 89) * Math.PI) / 360);
+  const xs = [118, 262];
+  const fullLabel = (b: BendCut) => (isKo ? `V ${fmt(b.fullMm)}mm` : `V ${fmt(b.fullMm)} mm`);
+
+  if (direction === 'vertical') {
+    const top = 54, RH = 46, bot = top + RH;
+    const hp = RH * t;
+    return (
+      <svg viewBox={`0 0 ${VB_W} ${bot + 64}`} className={s.pattern_svg} role="img"
+        aria-label={isKo ? '펼친 레일 위 마킹 위치' : 'Marks on the flat side rail'}>
+        <text x={10} y={16} className={s.pattern_title}>{isKo ? '옆에서 본 레일 (펼친 상태)' : 'Side rail, flat (side view)'}</text>
+        <text x={VB_W - 10} y={16} textAnchor="end" className={s.pattern_note}>{isKo ? '길이 축척 아님' : 'Length not to scale'}</text>
+        <rect x={10} y={top} width={VB_W - 20} height={RH} className={s.stock} />
+        <text x={14} y={bot + 14} className={s.edge_label}>{isKo ? '바닥판 쪽' : 'Bottom side'}</text>
+        {bends.map((b, i) => {
+          const x = xs[i];
+          return (
+            <g key={b.index}>
+              <line x1={x} y1={top - 10} x2={x} y2={bot + 6} className={s.center_line} />
+              {b.kind === 'vcut'
+                ? <polygon points={`${x - hp},${top} ${x + hp},${top} ${x},${bot}`} className={s.vcut_area} />
+                : <line x1={x} y1={top} x2={x} y2={bot} className={s.slit_line} />}
+              <text x={x} y={top - 16} textAnchor="middle" className={s.ov_name}>{names[i]}</text>
+              <text x={x} y={bot + 18} textAnchor="middle" className={b.kind === 'vcut' ? s.ov_cut : s.slit_text}>
+                {b.kind === 'vcut' ? fullLabel(b) : (isKo ? '일자 절개' : 'Straight slit')}
+              </text>
+            </g>
+          );
+        })}
+        <Dim x1={xs[0]} x2={xs[1]} y={bot + 50} label={`A = ${Math.round(markingAmm)} mm`} />
+      </svg>
+    );
+  }
+
+  const top = 56, BH = 70, bot = top + BH;
+  const hp = BH * t;
+  // 시작: V 넓은 쪽 = 위(비키는 쪽) 레일, 끝: V 넓은 쪽 = 아래(반대쪽) 레일
+  const v1 = `${xs[0] - hp},${top} ${xs[0] + hp},${top} ${xs[0]},${bot}`;
+  const v2 = `${xs[1] - hp},${bot} ${xs[1] + hp},${bot} ${xs[1]},${top}`;
   return (
-    <svg viewBox={`0 0 ${VB_W} 130`} className={s.pattern_svg} role="img"
-      aria-label={isKo ? '구간 마킹 개략도' : 'Segment marking overview'}>
-      <text x={10} y={16} className={s.pattern_title}>{isKo ? '자재 위 마킹 위치' : 'Marks on the tray'}</text>
-      <text x={VB_W - 10} y={16} textAnchor="end" className={s.pattern_note}>{isKo ? '개략도 · 축척 아님' : 'Schematic · not to scale'}</text>
-      <rect x={10} y={y - 12} width={VB_W - 20} height={24} className={s.stock} />
-      {bends.map((b, i) => {
-        const x = i === 0 ? x1 : x2;
-        return (
-          <g key={b.index}>
-            <line x1={x} y1={y - 20} x2={x} y2={y + 20} className={b.kind === 'slit' ? s.slit_line : s.mark_line} />
-            <circle cx={x} cy={y - 30} r={10} className={s.mark_badge} />
-            <text x={x} y={y - 26} textAnchor="middle" className={s.mark_badge_text}>{b.index}</text>
-            <text x={x} y={y + 36} textAnchor="middle" className={s.edge_label}>{kindLabel(b)}</text>
-          </g>
-        );
-      })}
-      <Dim x1={x1} x2={x2} y={y + 58} label={`A = ${Math.round(markingAmm)} mm`} />
+    <svg viewBox={`0 0 ${VB_W} ${bot + 66}`} className={s.pattern_svg} role="img"
+      aria-label={isKo ? '펼친 바닥판 위 V-컷 두 개 (대칭)' : 'Two mirrored V-cuts on the flat tray bottom'}>
+      <text x={10} y={16} className={s.pattern_title}>{isKo ? '위에서 본 바닥판 (펼친 상태)' : 'Tray bottom, flat (top view)'}</text>
+      <text x={VB_W - 10} y={16} textAnchor="end" className={s.pattern_note}>{isKo ? '길이 축척 아님' : 'Length not to scale'}</text>
+      <rect x={10} y={top} width={VB_W - 20} height={BH} className={s.stock} />
+      <text x={14} y={top - 6} className={s.edge_label}>{isKo ? '비키는 쪽 레일' : 'Rail on the offset side'}</text>
+      <text x={14} y={bot + 14} className={s.edge_label}>{isKo ? '반대쪽 레일' : 'Opposite rail'}</text>
+      <polygon points={v1} className={s.vcut_area} />
+      <polygon points={v2} className={s.vcut_area} />
+      {/* 잘라 내는 레일 구간 */}
+      <line x1={xs[0] - hp} y1={top} x2={xs[0] + hp} y2={top} className={s.rail_cut} />
+      <line x1={xs[1] - hp} y1={bot} x2={xs[1] + hp} y2={bot} className={s.rail_cut} />
+      {/* 맞은편 레일은 접는 곳 */}
+      <circle cx={xs[0]} cy={bot} r={4.5} className={s.fold_dot} />
+      <circle cx={xs[1]} cy={top} r={4.5} className={s.fold_dot} />
+      {bends.map((b, i) => (
+        <g key={b.index}>
+          <line x1={xs[i]} y1={top - 4} x2={xs[i]} y2={bot + 4} className={s.center_line} />
+          <text x={xs[i]} y={34} textAnchor="middle" className={s.ov_name}>{names[i]}</text>
+          <text x={xs[i]} y={bot + 30} textAnchor="middle" className={s.ov_cut}>{fullLabel(b)}</text>
+        </g>
+      ))}
+      <Dim x1={xs[0]} x2={xs[1]} y={bot + 56} label={`A = ${Math.round(markingAmm)} mm`} />
     </svg>
   );
 }

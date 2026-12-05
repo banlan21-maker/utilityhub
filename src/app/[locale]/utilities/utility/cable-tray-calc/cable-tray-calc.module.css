@@ -276,3 +276,143 @@
 .copy_btn { align-self: flex-start; }
 .copy_msg { font-size: 0.9rem; color: var(--ct-support); margin: 0; font-weight: 600; }
 .copy_msg_fail { color: var(--ct-cut); }
+
+/* ── 작업 순서 3D ── */
+.sub_title { font-size: 1rem; font-weight: 800; color: var(--text-primary); margin: 0.5rem 0 0; }
+
+.work { margin: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+.work .view3d_svg { max-width: 100%; }
+.work_head {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.9rem 1rem;
+  border-radius: 1rem;
+  background: var(--color-primary-light);
+  border: 1.5px solid var(--color-primary);
+  min-height: 7.2rem;
+}
+.work_num {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-on-primary, #fff);
+  font-weight: 900;
+  font-size: 1.1rem;
+}
+.work_title { font-weight: 800; font-size: 1.02rem; color: var(--text-primary); }
+.work_body { margin: 0.3rem 0 0; font-size: 0.95rem; line-height: 1.65; color: var(--text-secondary); word-break: keep-all; }
+.work_body strong { color: var(--text-primary); }
+
+.work_controls { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+.icon_btn:disabled { opacity: 0.35; cursor: default; }
+.play_btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border-radius: 0.75rem;
+  border: none;
+  background: var(--color-primary);
+  color: var(--color-on-primary, #fff);
+  font-weight: 800;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.work_dots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+@media (max-width: 480px) { .work_dots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.work_dots button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.6rem;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  line-height: 1.25;
+}
+.work_dots button span {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 50%;
+  background: var(--surface-hover);
+  color: var(--text-primary);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+.work_dots .dot_done span { background: var(--color-primary-light); color: var(--color-primary); }
+.work_dots .dot_on { border-color: var(--color-primary); color: var(--text-primary); background: var(--color-primary-light); }
+.work_dots .dot_on span { background: var(--color-primary); color: var(--color-on-primary, #fff); }
+.work_note { margin: 0; font-size: 0.82rem; color: var(--text-muted); text-align: center; }
+
+.w3_bottom { fill: var(--ct-face-bottom); stroke: var(--ct-stroke); stroke-width: 1; stroke-linejoin: round; }
+.w3_rail { fill: var(--ct-face-rail); stroke: var(--ct-stroke); stroke-width: 1; stroke-linejoin: round; fill-opacity: 0.93; }
+.w3_railFar { fill: var(--ct-face-rail-far); stroke: var(--ct-stroke); stroke-width: 1; stroke-linejoin: round; fill-opacity: 0.93; }
+.w3_wedge { fill: var(--ct-cut); fill-opacity: 0.55; stroke: var(--ct-cut); stroke-width: 2; stroke-linejoin: round; }
+.w3_plate { fill: var(--ct-support); fill-opacity: 0.85; stroke: var(--ct-stroke); stroke-width: 1; }
+
+.o3_center { stroke: var(--ct-hinge); stroke-width: 2; stroke-dasharray: 6 4; }
+.o3_hinge { stroke: var(--ct-hinge); stroke-width: 3; stroke-linecap: round; }
+.o3_cutfill { fill: var(--ct-cut-fill); stroke: var(--ct-cut); stroke-width: 2.4; stroke-linejoin: round; }
+.o3_slitmark { stroke: var(--ct-slit); stroke-width: 3; stroke-dasharray: 5 3; }
+.o3_cut { stroke: var(--ct-cut); stroke-width: 2.6; stroke-linecap: round; }
+.o3_slit { stroke: var(--ct-slit); stroke-width: 2.6; stroke-linecap: round; }
+.o3_bolt { fill: var(--ct-stroke); }
+
+.arrow3 polyline { fill: none; stroke: var(--color-primary); stroke-width: 2.6; stroke-linecap: round; }
+.arrow3 polygon { fill: var(--color-primary); }
+
+.lb3_name, .lb3_dim, .lb3_cut, .lb3_slit, .lb3_angle, .lb3_plate { pointer-events: none; }
+.lb3_name text, .lb3_dim text, .lb3_cut text, .lb3_slit text, .lb3_angle text, .lb3_plate text {
+  font-size: 12px;
+  font-weight: 800;
+  paint-order: stroke;
+  stroke: var(--background);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+}
+.lb3_dim line, .lb3_cut line, .lb3_slit line { stroke-width: 1.4; }
+.lb3_dim line { stroke: var(--text-secondary); }
+.lb3_dim circle { fill: var(--text-secondary); }
+.lb3_dim text { fill: var(--text-primary); }
+.lb3_cut line { stroke: var(--ct-cut); }
+.lb3_cut circle, .lb3_cut text { fill: var(--ct-cut); }
+.lb3_slit line { stroke: var(--ct-slit); }
+.lb3_slit circle, .lb3_slit text { fill: var(--ct-slit); }
+.lb3_angle text { fill: var(--color-primary); font-size: 14px; }
+.lb3_plate text { fill: var(--ct-support); }
+.lb3_name rect { fill: var(--color-primary); }
+.lb3_name text { fill: var(--color-on-primary, #fff); stroke: none; }
+
+.sw_center { display: inline-block; width: 18px; height: 0; border-top: 3px dashed var(--ct-hinge); }
+
+/* 마킹 개략도 */
+.ov_name { font-size: 13px; font-weight: 800; fill: var(--color-primary); }
+.ov_cut { font-size: 12px; font-weight: 700; fill: var(--ct-cut); }
+.rail_cut { stroke: var(--ct-cut); stroke-width: 6; stroke-linecap: round; }
+.fold_dot { fill: var(--ct-hinge); }

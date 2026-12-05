@@ -8,13 +8,13 @@ export const SEO: { ko: SeoContent; en: SeoContent } = {
           useCases: [
             { icon: '✂️', title: '오르막·내리막 구간 가공', desc: '천장 랙에서 장비 쪽으로 0.25m 내려가는 30° 구간처럼 높이가 바뀌는 곳에서 꺾임 두 곳의 V-컷과 일자 절개 위치, 레일 높이 100mm 기준 한쪽 26.8mm 같은 마킹 치수를 바로 구합니다.' },
             { icon: '↔️', title: '기둥·덕트 피하는 오프셋', desc: '같은 높이에서 기둥이나 덕트를 피해 옆으로 비켜야 할 때, 옆 이동 거리와 진행 거리로 각도를 구하고 바닥판 V-컷 폭과 잘라낼 안쪽 레일 길이를 계산합니다.' },
-            { icon: '🧊', title: '3D로 접히는 모습 확인', desc: '처음 가공하는 초보자도 어느 쪽을 자르고 어디를 접는지 헷갈리지 않도록, 평평한 상태에서 실제 각도까지 접히는 3D 형상을 손가락으로 돌려 가며 확인할 수 있습니다. V-컷 폭, 레일 높이, 트레이 폭, 현재 꺾임 각도가 각 부위에 함께 표시됩니다.' },
+            { icon: '🧊', title: '3D로 작업 순서 확인', desc: '처음 가공하는 초보자도 따라 할 수 있도록 자재 준비, 중심선 표시, 자를 모양 표시, 자르기, 시작·끝 꺾기, 연결판 고정, 완성까지 8단계를 3D로 한 단계씩 보여 줍니다. 단계마다 쉬운 설명과 실제 치수가 나오고, 손가락으로 돌려 보거나 자동 재생할 수 있습니다.' },
             { icon: '🔩', title: '지지점 위치와 엘보 대안', desc: '꺾임부 양쪽 600mm 이내와 최대 지지 간격을 반영해 사선 구간 지지점 위치를 계산하고, 현장 가공 대신 기성 엘보를 쓸 경우 가장 가까운 규격과 맞춰야 할 진행 거리도 함께 보여줍니다.' },
           ],
           steps: [
             { step: '구간 종류와 규격 선택', desc: '오르막, 내리막, 옆으로 비키기 중 현장 모양과 같은 그림을 고르고 트레이 폭과 측면 레일 높이를 선택합니다. 상하 꺾임은 레일 높이, 좌우 꺾임은 트레이 폭이 가공 기준 치수가 됩니다.' },
             { step: '치수 입력', desc: '각도를 정해 두었다면 30°·45°·60° 중 하나와 높이차(또는 옆 이동 거리)를, 현장에서 실측했다면 H와 L을 입력합니다. 그림처럼 상하는 트레이 바닥, 좌우는 트레이 중심선을 기준으로 잽니다.' },
-            { step: '꺾임별 치수와 3D 확인', desc: '꺾임 ①·② 탭을 바꿔 가며 V-컷 한쪽 폭, 전체 폭, 절단 깊이를 확인하고, 3D 형상과 실제 비율 상세도를 보며 중심선에서 양쪽으로 표시합니다. 두 꺾임 사이는 마킹 간격 A만큼 띄웁니다.' },
+            { step: '작업 순서와 치수 확인', desc: '3D 작업 순서를 따라 보고, 오르막 시작·끝(내리막은 시작·끝) 탭에서 V-컷 한쪽 폭, 전체 폭, 절단 깊이를 확인합니다. 옆으로 비키기는 두 꺾임 치수가 같아 한 번만 보여 줍니다. 두 꺾임 사이는 마킹 간격 A만큼 띄웁니다.' },
             { step: '지지점 배치와 결과 공유', desc: '설계도서나 제조사의 최대 지지 간격을 넣으면 사선 구간 지지점 위치가 나옵니다. "전체 결과 복사"로 모든 치수를 복사해 동료나 반장에게 전달하세요.' },
           ],
           faqs: [
@@ -30,13 +30,13 @@ export const SEO: { ko: SeoContent; en: SeoContent } = {
           useCases: [
             { icon: '✂️', title: 'Rises and Drops', desc: 'For a 30° drop of 0.25 m from a ceiling rack, get where each bend needs a V-cut or a slit and the marks to make, such as 26.8 mm each side of center on a 100 mm rail.' },
             { icon: '↔️', title: 'Offsets Around Columns', desc: 'When the tray must shift sideways around a column or duct at the same level, get the angle from offset and run, the V-cut width in the bottom and the length of inner rail to remove.' },
-            { icon: '🧊', title: 'See the Fold in 3D', desc: 'Rotate a 3D model that folds from flat to the real angle, so new installers can see exactly which part is cut away and which part bends before touching the grinder. V-cut width, rail height, tray width and the current bend angle are labelled on the model.' },
+            { icon: '🧊', title: 'Step-by-Step 3D', desc: 'Follow eight 3D steps — get the tray, mark the centerlines, mark the cuts, cut, bend the start, bend the end, fit splice plates, done — so new installers see exactly what to mark, cut and fold before touching the grinder. Each step has a plain description and the real dimensions.' },
             { icon: '🔩', title: 'Supports and Elbow Alternative', desc: 'Get support positions on the slope that respect a maximum span and the 600 mm rule at bend joints, plus the nearest factory elbow size and the run needed if you buy fittings instead.' },
           ],
           steps: [
             { step: 'Pick the Segment and Tray', desc: 'Choose rise, drop or side offset to match the site, then the tray width and side rail height. Rail height is the reference for vertical bends and tray width for horizontal bends.' },
             { step: 'Enter Dimensions', desc: 'Pick 30°, 45° or 60° and enter the rise (or offset), or enter measured H and L. Measure at the tray bottom for vertical bends and at the tray centerline for offsets, as shown in the diagram.' },
-            { step: 'Check Each Bend', desc: 'Switch between bend 1 and bend 2 to see half width, full width and cut depth. Use the 3D view and true-proportion detail to mark both sides of the centerline, and space the bends by distance A.' },
+            { step: 'Check Each Bend', desc: 'Walk through the 3D steps, then switch between the start and end bend to see half width, full width and cut depth. A sideways offset shows one set, since both bends are the same size. Space the bends by distance A.' },
             { step: 'Place Supports and Share', desc: 'Enter the maximum span from the design or manufacturer to get support positions on the slope, then copy all results to send to your foreman or crew.' },
           ],
           faqs: [

@@ -12,7 +12,7 @@ import {
   FIELD_BEND_MAX_DEG, SUPPORT_NEAR_JOINT_M,
   type BendDirection, type RouteKind,
 } from '@/lib/cableTray';
-import TrayBend3D from './TrayBend3D';
+import TrayWork3D from './TrayWork3D';
 import { BendDetail, SegmentOverview } from './FlatPattern';
 import s from './cable-tray-calc.module.css';
 import { ui } from '@/app/components/ui';
@@ -22,6 +22,13 @@ const TRAY_HEIGHTS = [60, 80, 100, 120, 150];
 const PRESET_ANGLES = [30, 45, 60] as const;
 
 type Route = { direction: BendDirection; route: RouteKind };
+
+/** 꺾임 이름: 번호(①②) 대신 구간에서의 위치로 부른다 */
+const BEND_NAMES: Record<'up' | 'down' | 'offset', { ko: [string, string]; en: [string, string] }> = {
+  up: { ko: ['오르막 시작', '오르막 끝'], en: ['Bottom of rise', 'Top of rise'] },
+  down: { ko: ['내리막 시작', '내리막 끝'], en: ['Top of drop', 'Bottom of drop'] },
+  offset: { ko: ['비키기 시작', '비키기 끝'], en: ['Offset start', 'Offset end'] },
+};
 const ROUTES: Record<'up' | 'down' | 'offset', Route> = {
   up: { direction: 'vertical', route: 'up' },
   down: { direction: 'vertical', route: 'down' },
@@ -73,8 +80,8 @@ function MeasureDiagram({ direction, down, isKo }: { direction: BendDirection; d
       <text x="258" y="95">{riseLabel}</text>
       <circle cx="120" cy={y1} r="6" fill="var(--primary)" />
       <circle cx="240" cy={y2} r="6" fill="var(--primary)" />
-      <text x="106" y={y1 - 12} textAnchor="middle">①</text>
-      <text x="226" y={y2 - 12} textAnchor="middle">②</text>
+      <text x="120" y={y1 - 12} textAnchor="middle">{isKo ? '시작' : 'start'}</text>
+      <text x="240" y={y2 - 12} textAnchor="middle">{isKo ? '끝' : 'end'}</text>
     </svg>
   );
 }
@@ -108,7 +115,8 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
   const elbow = seg ? nearestElbow(seg.angleDeg, rise) : null;
   const maxSpan = parseFloat(maxSpanText) || 0;
   const supports = seg && !seg.isVerticalRiser ? supportPositions(seg.slopeLengthM, maxSpan) : [];
-  const bend = seg?.bends[activeBend];
+  const bend = seg?.bends[direction === 'horizontal' ? 0 : activeBend];
+  const names = routeKey ? BEND_NAMES[routeKey][isKo ? 'ko' : 'en'] : (['', ''] as [string, string]);
 
   const riseLabel = direction === 'vertical' ? (isKo ? '높이차 H (m)' : 'Rise H (m)') : (isKo ? '옆 이동 거리 D (m)' : 'Offset D (m)');
   const runLabel = isKo ? '진행 거리 L (m)' : 'Run L (m)';
@@ -137,9 +145,9 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
       `${isKo ? '구간' : 'Segment'}: ${routeName(routeKey)} · ${isKo ? '폭' : 'W'} ${trayWidth}mm · ${isKo ? '레일' : 'Rail'} ${trayHeight}mm`,
       `${isKo ? '각도' : 'Angle'}: ${seg.angleDeg.toFixed(1)}° · ${isKo ? '사선 길이' : 'Slope'}: ${seg.slopeLengthM.toFixed(3)}m`,
       ...(seg.isVerticalRiser ? [] : [
-        ...seg.bends.map(b => `${isKo ? '꺾임' : 'Bend'} ${b.index}: ${cutName(b.kind)} · ${isKo ? '한쪽' : 'half'} ${b.halfMm.toFixed(1)}mm / ${isKo ? '전체' : 'full'} ${b.fullMm.toFixed(1)}mm / ${isKo ? '깊이' : 'depth'} ${b.depthMm}mm`),
+        ...seg.bends.map((b, i) => `${names[i]}: ${cutName(b.kind)} · ${isKo ? '한쪽' : 'half'} ${b.halfMm.toFixed(1)}mm / ${isKo ? '전체' : 'full'} ${b.fullMm.toFixed(1)}mm / ${isKo ? '깊이' : 'depth'} ${b.depthMm}mm`),
         `${isKo ? '마킹 간격 A' : 'Marking A'}: ${Math.round(seg.markingAmm)}mm`,
-        `${isKo ? '지지점(꺾임①부터)' : 'Supports (from bend 1)'}: ${supports.map(x => `${x.toFixed(2)}m`).join(', ')}`,
+        `${isKo ? '지지점(시작 꺾임부터)' : 'Supports (from the start bend)'}: ${supports.map(x => `${x.toFixed(2)}m`).join(', ')}`,
       ]),
       elbow ? `${isKo ? '기성 엘보' : 'Factory elbow'}: ${elbow.elbowDeg}° ${elbow.elbowDeg < 90 ? `(L ${elbow.runForRiseM.toFixed(2)}m)` : ''}` : '',
       `theutilhub.com/${locale}/utilities/utility/cable-tray-calc`,
@@ -155,8 +163,8 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
 
   const titleStr = isKo ? '케이블 트레이 경사·오프셋 가공 계산기' : 'Cable Tray Slope & Offset Fabrication Calculator';
   const descStr = isKo
-    ? '높이차와 거리만 넣으면 꺾임 두 곳의 V-컷·일자 절개 치수, 마킹 간격, 지지점 위치를 계산하고 3D로 접히는 모습을 보여줍니다.'
-    : 'Enter rise and run to get V-cut and slit dimensions for both bends, marking distance and support positions, with a 3D fold preview.';
+    ? '높이차와 거리만 넣으면 꺾임 두 곳의 V-컷·일자 절개 치수, 마킹 간격, 지지점 위치를 계산하고, 표시·절단·접기·고정까지 작업 순서를 3D로 보여줍니다.'
+    : 'Enter rise and run to get V-cut and slit dimensions for both bends, marking distance and support positions, plus a step-by-step 3D of marking, cutting, bending and fixing.';
 
   return (
     <div className={s.container}>
@@ -270,7 +278,7 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
             </div>
             <div className={`${ui.result} ${s.result_big}`}>
               <span className={s.result_num}>{seg.slopeLengthM.toFixed(3)}</span><span className={s.result_unit}>m</span>
-              <div className={s.result_label}>{isKo ? '사선 길이 (꺾임 ①→②)' : 'Slope length (bend 1→2)'}</div>
+              <div className={s.result_label}>{isKo ? '사선 길이 (시작 → 끝 꺾임)' : 'Slope length (start → end bend)'}</div>
             </div>
           </div>
           <div className={s.result_sub_grid}>
@@ -313,32 +321,45 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
         </section>
       )}
 
-      {/* ── STEP 4 꺾임별 가공 ── */}
-      {seg && bend && !seg.isVerticalRiser && (
+      {/* ── STEP 4 작업 순서 3D + 가공 치수 ── */}
+      {seg && bend && routeKey && !seg.isVerticalRiser && (
         <section className={`${ui.card} ${s.step_card}`}>
           <div className={`${ui.badge} ${s.step_label}`}>STEP 4</div>
-          <h2 className={`${ui.cardTitle} ${s.step_title}`}>{isKo ? '꺾임별 가공 치수' : 'Cut dimensions per bend'}</h2>
+          <h2 className={`${ui.cardTitle} ${s.step_title}`}>{isKo ? '작업 순서와 가공 치수' : 'Work steps and cut dimensions'}</h2>
           <p className={s.step_hint}>
             {direction === 'vertical'
               ? (isKo ? '상하 꺾임은 바닥판을 접고 양쪽 측면 레일만 가공합니다. 바닥판은 자르지 않습니다.' : 'For vertical bends the bottom folds; only the two side rails are cut. Never cut the bottom.')
               : (isKo ? '좌우 꺾임은 바닥판에 V-컷을 넣고 안쪽 레일을 잘라내며, 바깥 레일은 자르지 않고 접습니다.' : 'For horizontal bends, V-cut the bottom, remove the inner rail section and fold the outer rail.')}
           </p>
 
-          <SegmentOverview bends={seg.bends} markingAmm={seg.markingAmm} direction={direction} isKo={isKo} />
+          <TrayWork3D key={routeKey} route={route!.route} angleDeg={seg.angleDeg} W={trayWidth} H={trayHeight}
+            A={seg.markingAmm} riseM={rise} names={names} isKo={isKo} />
+
+          <h3 className={s.sub_title}>{isKo ? '자재에 표시할 위치' : 'Where to mark the tray'}</h3>
+          <SegmentOverview bends={seg.bends} names={names} angleDeg={seg.angleDeg} markingAmm={seg.markingAmm} direction={direction} isKo={isKo} />
           <p className={s.step_hint}>
             {direction === 'vertical'
               ? (isKo ? `마킹 간격 A = 두 꺾임 중심선 사이를 바닥판을 따라 잰 거리 (${Math.round(seg.markingAmm)}mm).` : `Marking A = distance between the two bend centerlines along the bottom (${Math.round(seg.markingAmm)} mm).`)
               : (isKo ? `마킹 간격 A = 평평한 자재에서 두 V-컷 중심선 사이 거리 (${Math.round(seg.markingAmm)}mm). 중심선 사선 길이에 V-컷으로 줄어드는 몫을 더한 값입니다.` : `Marking A = distance between the two V-cut centerlines on the flat tray (${Math.round(seg.markingAmm)} mm), including the length lost to the V-cuts.`)}
           </p>
 
-          <div className={ui.segmented} role="tablist" aria-label={isKo ? '꺾임 선택' : 'Select bend'}>
-            {seg.bends.map((b, i) => (
-              <button key={b.index} type="button" role="tab" aria-selected={activeBend === i}
-                className={`${ui.segment} ${activeBend === i ? ui.segmentActive : ''}`} onClick={() => setActiveBend(i as 0 | 1)}>
-                {isKo ? `꺾임 ${b.index}` : `Bend ${b.index}`} · {cutName(b.kind)}
-              </button>
-            ))}
-          </div>
+          <h3 className={s.sub_title}>{isKo ? '자르는 치수' : 'Cut dimensions'}</h3>
+          {direction === 'vertical' ? (
+            <div className={ui.segmented} role="tablist" aria-label={isKo ? '꺾임 선택' : 'Select bend'}>
+              {seg.bends.map((b, i) => (
+                <button key={b.index} type="button" role="tab" aria-selected={activeBend === i}
+                  className={`${ui.segment} ${activeBend === i ? ui.segmentActive : ''}`} onClick={() => setActiveBend(i as 0 | 1)}>
+                  {names[i]}<small>{cutName(b.kind)}</small>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className={`${ui.notice} ${ui.blue}`}>
+              {isKo
+                ? `${names[0]}과 ${names[1]}은 치수가 같습니다. 방향만 반대라서, 시작은 비키는 쪽 레일을, 끝은 반대쪽 레일을 잘라 냅니다.`
+                : `${names[0]} and ${names[1]} use the same dimensions in opposite directions: the start cuts the rail on the offset side, the end cuts the opposite rail.`}
+            </div>
+          )}
 
           <div className={s.cut_grid}>
             <div className={s.cut_card}>
@@ -362,9 +383,7 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
             </div>
           </div>
 
-          <TrayBend3D direction={direction} kind={bend.kind} angleDeg={seg.angleDeg}
-            widthMm={trayWidth} heightMm={trayHeight} isKo={isKo} />
-          <BendDetail bend={bend} direction={direction} isKo={isKo} />
+          <BendDetail bend={bend} name={direction === 'vertical' ? names[activeBend] : `${names[0]} · ${names[1]}`} direction={direction} isKo={isKo} />
 
           <div className={`${ui.notice} ${ui.blue}`}>
             {isKo
@@ -402,14 +421,14 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
                   <p className={ui.hint}>{isKo ? '설계도서·제조사 허용 간격을 입력하세요. 기본 1.5m는 국내 실무 관례값입니다.' : 'Use the design or manufacturer span. 1.5 m is a common default.'}</p>
                 </div>
               </div>
-              <p className={s.step_hint}>{isKo ? '사선 구간 지지점 (꺾임 ①에서 잰 거리):' : 'Supports on the slope (measured from bend 1):'}</p>
+              <p className={s.step_hint}>{isKo ? '사선 구간 지지점 (시작 꺾임에서 잰 거리):' : 'Supports on the slope (measured from the start bend):'}</p>
               <ul className={s.support_list}>
                 {supports.map((x, i) => <li key={i}>{x.toFixed(2)} m</li>)}
               </ul>
               <p className={s.step_hint}>
                 {isKo
-                  ? `꺾임부(연결판) 양쪽 ${SUPPORT_NEAR_JOINT_M * 1000}mm 이내에 지지점을 둡니다. 꺾임 ① 앞쪽, ② 뒤쪽 직선 구간에도 각각 ${SUPPORT_NEAR_JOINT_M * 1000}mm 이내에 하나씩 추가하세요.`
-                  : `Place a support within ${SUPPORT_NEAR_JOINT_M * 1000} mm of each side of every bend joint, including the straight runs before bend 1 and after bend 2.`}
+                  ? `꺾임부(연결판) 양쪽 ${SUPPORT_NEAR_JOINT_M * 1000}mm 이내에 지지점을 둡니다. 시작 꺾임 앞쪽, 끝 꺾임 뒤쪽 직선 구간에도 각각 ${SUPPORT_NEAR_JOINT_M * 1000}mm 이내에 하나씩 추가하세요.`
+                  : `Place a support within ${SUPPORT_NEAR_JOINT_M * 1000} mm of each side of every bend joint, including the straight runs before the start bend and after the end bend.`}
               </p>
             </>
           )}
