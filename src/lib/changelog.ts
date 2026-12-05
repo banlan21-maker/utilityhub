@@ -13,6 +13,7 @@ export interface ChangeEntry {
 }
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-05', type: 'fix', href: '/utilities/utility/cable-tray-calc', ko: '케이블 트레이 가공 계산기 — 일자 절개 틈 값 정정, 가공할 수 없는 치수·단위 착각 안내', en: 'Cable Tray Calculator — corrected slit gap value, warnings for impossible dimensions and unit mix-ups' },
   { date: '2026-12-05', type: 'update', href: '/utilities/utility/cable-tray-calc', ko: '케이블 트레이 가공 계산기 — 표시·자르기·접기·연결판까지 8단계 3D 작업 순서, 꺾임 이름을 시작·끝으로', en: 'Cable Tray Calculator — 8-step 3D work sequence from marking to splice plates, bends named start and end' },
   { date: '2026-12-05', type: 'update', href: '/utilities/utility/piping-calc', ko: '배관 계산기 — 실제 비율 관 단면도, 행거·치수선이 들어간 배수 구배 도면', en: 'Pipe Calculator — to-scale pipe cross-section and a dimensioned drain slope drawing' },
   { date: '2026-11-21', type: 'fix', href: '/utilities/utility/grid-poker', ko: '그리드 포커 — 한 달 내내 같던 카드를 매일 새로 섞기, 등급 표시, 하던 판 자동 저장, 줄별 점수', en: 'Grid Poker — cards now really change daily, grades, auto-saved board, live line scores' },

@@ -74,6 +74,7 @@ function build(m: WorkModel, step: number, p: number) {
   const ph2 = step < 6 ? 0 : step === 6 ? th * p : th;
   const plateP = step < 7 ? 0 : step === 7 ? p : 1;
   const full = half * 2;
+  const gap = 2 * H * Math.sin(th / 2); // 일자 절개가 벌어지는 틈 (윗면 직선 거리)
 
   const rotXZ = ([x, y, z]: V3, hx: number, a: number): V3 =>
     [hx + (x - hx) * Math.cos(a) - z * Math.sin(a), y, (x - hx) * Math.sin(a) + z * Math.cos(a)];
@@ -239,7 +240,7 @@ function build(m: WorkModel, step: number, p: number) {
     // 산 쪽(일자 절개)은 접으면 위가 벌어진다
     if (vert && kinds[i] === 'slit' && (i === 0 ? ph1 : ph2) > th * 0.5) {
       const xb = xs[i];
-      labels.push({ a: at(i, [xb, -off * 0.45, H]), b: at(i + 1, [xb, -off * 0.45, H]), text: isKo ? `틈 ${f1(full)}mm 벌어짐` : `opens ${f1(full)} mm`, tone: 'slit' });
+      labels.push({ a: at(i, [xb, -off * 0.45, H]), b: at(i + 1, [xb, -off * 0.45, H]), text: isKo ? `틈 ${f1(gap)}mm 벌어짐` : `opens ${f1(gap)} mm`, tone: 'slit' });
     }
   }
   if (step === 7) {
@@ -418,6 +419,7 @@ export default function TrayWork3D(m: WorkModel) {
 
   // ── 단계 설명
   const half = g.half, full = half * 2;
+  const gap = 2 * m.H * Math.sin(g.th / 2);
   const deg = `${f1(m.angleDeg)}°`;
   const [n1, n2] = names;
   const dirWord = m.route === 'up' ? (isKo ? '위로' : 'up') : (isKo ? '아래로' : 'down');
@@ -437,12 +439,12 @@ export default function TrayWork3D(m: WorkModel) {
     { title: `${n1} 꺾기`, body: vert
       ? (g.kinds[0] === 'vcut'
         ? <><B>{n1}</B>에서 트레이를 <B>{dirWord} {deg}</B> 접습니다. 잘라 낸 V 틈이 닫히면서 레일 끝끼리 맞닿습니다.</>
-        : <><B>{n1}</B>에서 트레이를 <B>{dirWord} {deg}</B> 접습니다. 일자로 자른 레일이 벌어져 위쪽에 <B>{f1(full)}mm</B> 틈이 생깁니다 — 나중에 연결판으로 덮습니다.</>)
+        : <><B>{n1}</B>에서 트레이를 <B>{dirWord} {deg}</B> 접습니다. 일자로 자른 레일이 벌어져 위쪽에 <B>{f1(gap)}mm</B> 틈이 생깁니다 — 나중에 연결판으로 덮습니다.</>)
       : <><B>{n1}</B>에서 비키는 쪽으로 <B>{deg}</B> 돌립니다. 바닥판의 V 틈이 닫히고, 맞은편 레일은 파란 선에서 꺾입니다.</> },
     { title: `${n2} 꺾기`, body: vert
       ? (g.kinds[1] === 'vcut'
         ? <><B>{n2}</B>에서 반대로 <B>{deg}</B> 접어 다시 수평으로 만듭니다. 잘라 낸 V 틈이 닫히면서 레일 끝끼리 맞닿습니다.</>
-        : <><B>{n2}</B>에서 반대로 <B>{deg}</B> 접어 다시 수평으로 만듭니다. 일자로 자른 레일이 벌어져 위쪽에 <B>{f1(full)}mm</B> 틈이 생깁니다 — 연결판으로 덮습니다.</>)
+        : <><B>{n2}</B>에서 반대로 <B>{deg}</B> 접어 다시 수평으로 만듭니다. 일자로 자른 레일이 벌어져 위쪽에 <B>{f1(gap)}mm</B> 틈이 생깁니다 — 연결판으로 덮습니다.</>)
       : <><B>{n2}</B>에서 반대로 <B>{deg}</B> 돌려 원래 방향으로 되돌립니다.</> },
     { title: '연결판 고정', body: <>꺾인 자리마다 양쪽 레일 바깥에 <B>각도 조절형 연결판</B>(초록)을 대고 볼트로 조입니다. 벌어진 틈도 연결판이 덮습니다. 볼트 구멍은 연결판을 대고 그 구멍 위치에 맞춰 뚫습니다.</> },
     { title: '완성', body: vert
@@ -458,10 +460,10 @@ export default function TrayWork3D(m: WorkModel) {
       ? <>Cut the <B>red V</B> out of both rails. At the slit bend, cut each rail straight down to the bottom. <B>Never cut the bottom.</B></>
       : <>Cut out the <B>red V</B> in the bottom and <B>{f1(full)} mm</B> of rail above it. Do <B>not</B> cut the opposite rail (blue) — that is where it folds.</> },
     { title: `Bend: ${n1}`, body: vert
-      ? <>Fold the tray <B>{dirWord} {deg}</B> at <B>{n1}</B>. {g.kinds[0] === 'vcut' ? 'The V closes and the rail ends meet.' : <>The slit rail opens a <B>{f1(full)} mm</B> gap at the top — a splice plate covers it later.</>}</>
+      ? <>Fold the tray <B>{dirWord} {deg}</B> at <B>{n1}</B>. {g.kinds[0] === 'vcut' ? 'The V closes and the rail ends meet.' : <>The slit rail opens a <B>{f1(gap)} mm</B> gap at the top — a splice plate covers it later.</>}</>
       : <>Swing the tray <B>{deg}</B> toward the offset at <B>{n1}</B>. The V in the bottom closes and the opposite rail folds at the blue line.</> },
     { title: `Bend: ${n2}`, body: vert
-      ? <>Fold back <B>{deg}</B> at <B>{n2}</B> so the tray is level again. {g.kinds[1] === 'vcut' ? 'The V closes and the rail ends meet.' : <>The slit rail opens a <B>{f1(full)} mm</B> gap at the top — cover it with a splice plate.</>}</>
+      ? <>Fold back <B>{deg}</B> at <B>{n2}</B> so the tray is level again. {g.kinds[1] === 'vcut' ? 'The V closes and the rail ends meet.' : <>The slit rail opens a <B>{f1(gap)} mm</B> gap at the top — cover it with a splice plate.</>}</>
       : <>Swing back <B>{deg}</B> at <B>{n2}</B> to the original direction.</> },
     { title: 'Fit splice plates', body: <>At every bend, bolt an <B>adjustable splice plate</B> (green) to the outside of both rails. The plates also cover any gap. Drill the bolt holes through the plate holes.</> },
     { title: 'Done', body: vert

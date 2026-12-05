@@ -20,6 +20,12 @@ import { ui } from '@/app/components/ui';
 const TRAY_WIDTHS = [100, 150, 200, 300, 400, 450, 600];
 const TRAY_HEIGHTS = [60, 80, 100, 120, 150];
 const PRESET_ANGLES = [30, 45, 60] as const;
+/** 지지점을 화면에 다 적는 최대 개수 (넘으면 "외 N곳") */
+const MAX_SUPPORTS_SHOWN = 12;
+/** 이보다 크면 mm 를 m 칸에 넣었을 가능성이 높다 (m) */
+const UNIT_CHECK_M = 20;
+/** 꺾임 사이가 이보다 짧으면 연결판 자리 확인을 권한다 (mm) */
+const SHORT_SEGMENT_MM = 300;
 
 type Route = { direction: BendDirection; route: RouteKind };
 
@@ -145,9 +151,11 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
       `${isKo ? '구간' : 'Segment'}: ${routeName(routeKey)} · ${isKo ? '폭' : 'W'} ${trayWidth}mm · ${isKo ? '레일' : 'Rail'} ${trayHeight}mm`,
       `${isKo ? '각도' : 'Angle'}: ${seg.angleDeg.toFixed(1)}° · ${isKo ? '사선 길이' : 'Slope'}: ${seg.slopeLengthM.toFixed(3)}m`,
       ...(seg.isVerticalRiser ? [] : [
-        ...seg.bends.map((b, i) => `${names[i]}: ${cutName(b.kind)} · ${isKo ? '한쪽' : 'half'} ${b.halfMm.toFixed(1)}mm / ${isKo ? '전체' : 'full'} ${b.fullMm.toFixed(1)}mm / ${isKo ? '깊이' : 'depth'} ${b.depthMm}mm`),
+        ...seg.bends.map((b, i) => (b.kind === 'vcut'
+          ? `${names[i]}: ${cutName(b.kind)} · ${isKo ? '한쪽' : 'half'} ${b.halfMm.toFixed(1)}mm / ${isKo ? '전체' : 'full'} ${b.fullMm.toFixed(1)}mm / ${isKo ? '깊이' : 'depth'} ${b.depthMm}mm`
+          : `${names[i]}: ${cutName(b.kind)} · ${isKo ? '접은 뒤 틈' : 'gap after bending'} ${b.fullMm.toFixed(1)}mm / ${isKo ? '깊이' : 'depth'} ${b.depthMm}mm`)),
         `${isKo ? '마킹 간격 A' : 'Marking A'}: ${Math.round(seg.markingAmm)}mm`,
-        `${isKo ? '지지점(시작 꺾임부터)' : 'Supports (from the start bend)'}: ${supports.map(x => `${x.toFixed(2)}m`).join(', ')}`,
+        `${isKo ? '지지점(시작 꺾임부터)' : 'Supports (from the start bend)'}: ${supports.slice(0, MAX_SUPPORTS_SHOWN).map(x => `${x.toFixed(2)}m`).join(', ')}${supports.length > MAX_SUPPORTS_SHOWN ? (isKo ? ` … 외 ${supports.length - MAX_SUPPORTS_SHOWN}곳` : ` … +${supports.length - MAX_SUPPORTS_SHOWN} more`) : ''}`,
       ]),
       elbow ? `${isKo ? '기성 엘보' : 'Factory elbow'}: ${elbow.elbowDeg}° ${elbow.elbowDeg < 90 ? `(L ${elbow.runForRiseM.toFixed(2)}m)` : ''}` : '',
       `theutilhub.com/${locale}/utilities/utility/cable-tray-calc`,
@@ -259,6 +267,13 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
               </div>
             )}
           </div>
+          {(rise >= UNIT_CHECK_M || (inputMode === 'manual' && run >= UNIT_CHECK_M * 2.5)) && (
+            <div className={`${ui.notice} ${ui.amber}`}>
+              {isKo
+                ? `입력 단위는 미터(m)입니다. 지금 값은 ${rise >= UNIT_CHECK_M ? `${rise}m` : `${run}m`}로 계산됩니다. 250mm라면 0.25를 넣으세요.`
+                : `Inputs are in metres. This is being read as ${rise >= UNIT_CHECK_M ? `${rise} m` : `${run} m`}. For 250 mm enter 0.25.`}
+            </div>
+          )}
           {inputMode === 'manual' && direction === 'horizontal' && runText.trim() !== '' && run <= 0 && (
             <div className={`${ui.notice} ${ui.amber}`}>{isKo ? '옆으로 비키는 구간은 진행 거리 L이 0보다 커야 합니다. 90° 방향 전환은 기성 90° 수평 엘보를 사용하세요.' : 'Run L must be greater than 0. For a 90° turn use a factory 90° horizontal elbow.'}</div>
           )}
@@ -284,8 +299,8 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
           <div className={s.result_sub_grid}>
             <div className={s.result_sub}><span>{isKo ? '진행 거리 L' : 'Run L'}</span><strong>{run.toFixed(3)}m</strong></div>
             <div className={s.result_sub}><span>{direction === 'vertical' ? (isKo ? '높이차 H' : 'Rise H') : (isKo ? '옆 이동 D' : 'Offset D')}</span><strong>{rise.toFixed(3)}m</strong></div>
-            <div className={s.result_sub}><span>{isKo ? '자재 +5%' : 'Order +5%'}</span><strong>{(seg.slopeLengthM * 1.05).toFixed(2)}m</strong></div>
-            <div className={s.result_sub}><span>{isKo ? '자재 +10%' : 'Order +10%'}</span><strong>{(seg.slopeLengthM * 1.1).toFixed(2)}m</strong></div>
+            <div className={s.result_sub}><span>{isKo ? '사선 구간 자재 +5%' : 'Slope stock +5%'}</span><strong>{((seg.markingAmm / 1000) * 1.05).toFixed(2)}m</strong></div>
+            <div className={s.result_sub}><span>{isKo ? '사선 구간 자재 +10%' : 'Slope stock +10%'}</span><strong>{((seg.markingAmm / 1000) * 1.1).toFixed(2)}m</strong></div>
           </div>
 
           <div className={s.method_grid}>
@@ -322,10 +337,28 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
       )}
 
       {/* ── STEP 4 작업 순서 3D + 가공 치수 ── */}
-      {seg && bend && routeKey && !seg.isVerticalRiser && (
+      {seg && routeKey && !seg.isVerticalRiser && !seg.feasible && (
+        <section className={`${ui.card} ${s.step_card}`}>
+          <div className={`${ui.badge} ${s.step_label}`}>STEP 4</div>
+          <h2 className={`${ui.cardTitle} ${s.step_title}`}>{isKo ? '이 치수로는 가공할 수 없습니다' : 'This cannot be fabricated'}</h2>
+          <div className={`${ui.notice} ${ui.red}`}>
+            {isKo
+              ? `꺾임 두 곳이 너무 가깝습니다. V-컷이 중심선에서 한쪽으로 ${seg.minMarkingMm.toFixed(1)}mm 들어가는데, 두 꺾임 사이는 ${Math.round(seg.markingAmm)}mm뿐이라 맞은편 꺾임을 넘어갑니다. 레일 ${trayHeight}mm를 ${seg.angleDeg.toFixed(1)}°로 꺾으려면 높이차가 ${(seg.minRiseM * 1000).toFixed(0)}mm보다 커야 합니다. 높이차를 키우거나 각도를 줄이세요.`
+              : `The two bends are too close. The V-cut reaches ${seg.minMarkingMm.toFixed(1)} mm from its centerline, but the bends are only ${Math.round(seg.markingAmm)} mm apart, so it would run past the other bend. A ${trayHeight} mm rail bent ${seg.angleDeg.toFixed(1)}° needs a rise of more than ${(seg.minRiseM * 1000).toFixed(0)} mm. Increase the rise or use a smaller angle.`}
+          </div>
+        </section>
+      )}
+      {seg && bend && routeKey && !seg.isVerticalRiser && seg.feasible && (
         <section className={`${ui.card} ${s.step_card}`}>
           <div className={`${ui.badge} ${s.step_label}`}>STEP 4</div>
           <h2 className={`${ui.cardTitle} ${s.step_title}`}>{isKo ? '작업 순서와 가공 치수' : 'Work steps and cut dimensions'}</h2>
+          {seg.markingAmm < SHORT_SEGMENT_MM && (
+            <div className={`${ui.notice} ${ui.amber}`}>
+              {isKo
+                ? `두 꺾임 사이가 ${Math.round(seg.markingAmm)}mm로 짧습니다. 꺾임마다 대는 연결판 두 장이 서로 닿지 않는지 연결판 길이를 먼저 확인하세요.`
+                : `The bends are only ${Math.round(seg.markingAmm)} mm apart. Check that the splice plates at the two bends do not run into each other.`}
+            </div>
+          )}
           <p className={s.step_hint}>
             {direction === 'vertical'
               ? (isKo ? '상하 꺾임은 바닥판을 접고 양쪽 측면 레일만 가공합니다. 바닥판은 자르지 않습니다.' : 'For vertical bends the bottom folds; only the two side rails are cut. Never cut the bottom.')
@@ -362,16 +395,33 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
           )}
 
           <div className={s.cut_grid}>
-            <div className={s.cut_card}>
-              <div className={`${s.cut_num} ${s.cut_num_key}`}>{bend.halfMm.toFixed(1)}</div>
-              <div className={s.cut_unit}>mm</div>
-              <div className={s.cut_label}>{bend.kind === 'vcut' ? (isKo ? '중심선에서 한쪽' : 'Each side of center') : (isKo ? '벌어지는 틈 한쪽' : 'Gap, each side')}</div>
-            </div>
-            <div className={s.cut_card}>
-              <div className={s.cut_num}>{bend.fullMm.toFixed(1)}</div>
-              <div className={s.cut_unit}>mm</div>
-              <div className={s.cut_label}>{bend.kind === 'vcut' ? (isKo ? 'V-컷 전체 폭' : 'Full V width') : (isKo ? '접은 뒤 틈 (윗면)' : 'Gap after bending')}</div>
-            </div>
+            {bend.kind === 'vcut' ? (
+              <>
+                <div className={s.cut_card}>
+                  <div className={`${s.cut_num} ${s.cut_num_key}`}>{bend.halfMm.toFixed(1)}</div>
+                  <div className={s.cut_unit}>mm</div>
+                  <div className={s.cut_label}>{isKo ? '중심선에서 한쪽' : 'Each side of center'}</div>
+                </div>
+                <div className={s.cut_card}>
+                  <div className={s.cut_num}>{bend.fullMm.toFixed(1)}</div>
+                  <div className={s.cut_unit}>mm</div>
+                  <div className={s.cut_label}>{isKo ? 'V-컷 전체 폭' : 'Full V width'}</div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className={s.cut_card}>
+                  <div className={`${s.cut_num} ${s.cut_num_slit}`}>0</div>
+                  <div className={s.cut_unit}>mm</div>
+                  <div className={s.cut_label}>{isKo ? '잘라 내는 폭 (한 줄로 자름)' : 'Width removed (one straight cut)'}</div>
+                </div>
+                <div className={s.cut_card}>
+                  <div className={s.cut_num}>{bend.fullMm.toFixed(1)}</div>
+                  <div className={s.cut_unit}>mm</div>
+                  <div className={s.cut_label}>{isKo ? '접은 뒤 벌어지는 틈 (윗면)' : 'Gap at the top after bending'}</div>
+                </div>
+              </>
+            )}
             <div className={s.cut_card}>
               <div className={s.cut_num}>{bend.depthMm}</div>
               <div className={s.cut_unit}>mm</div>
@@ -401,7 +451,7 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
       )}
 
       {/* ── STEP 5 지지 ── */}
-      {seg && (
+      {seg && (seg.isVerticalRiser || seg.feasible) && (
         <section className={`${ui.card} ${s.step_card}`}>
           <div className={`${ui.badge} ${s.step_label}`}>{seg.isVerticalRiser ? 'STEP 4' : 'STEP 5'}</div>
           <h2 className={`${ui.cardTitle} ${s.step_title}`}>{isKo ? '지지(행거) 위치' : 'Support (hanger) positions'}</h2>
@@ -423,7 +473,10 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
               </div>
               <p className={s.step_hint}>{isKo ? '사선 구간 지지점 (시작 꺾임에서 잰 거리):' : 'Supports on the slope (measured from the start bend):'}</p>
               <ul className={s.support_list}>
-                {supports.map((x, i) => <li key={i}>{x.toFixed(2)} m</li>)}
+                {supports.slice(0, MAX_SUPPORTS_SHOWN).map((x, i) => <li key={i}>{x.toFixed(2)} m</li>)}
+                {supports.length > MAX_SUPPORTS_SHOWN && (
+                  <li>{isKo ? `… 같은 간격으로 ${supports.length - MAX_SUPPORTS_SHOWN}곳 더 (모두 ${supports.length}곳)` : `… ${supports.length - MAX_SUPPORTS_SHOWN} more at the same spacing (${supports.length} in all)`}</li>
+                )}
               </ul>
               <p className={s.step_hint}>
                 {isKo

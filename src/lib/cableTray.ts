@@ -42,8 +42,9 @@ export interface BendCut {
   kind: CutKind;
   /** 좌우 꺾임에서 잘려 나가는 안쪽 레일: 옆으로 이동하는 쪽(toward) / 반대쪽(away) */
   innerRail?: 'toward' | 'away';
-  /** V-컷 한쪽 폭 = 기준치수 × tan(θ/2) (mm). 일자 절개는 벌어지는 틈의 한쪽 폭 */
+  /** V-컷: 중심선에서 한쪽 폭 = 기준치수 × tan(θ/2) (mm). 일자 절개: 틈의 절반 */
   halfMm: number;
+  /** V-컷: 잘라 내는 전체 폭. 일자 절개: 접은 뒤 레일 윗면에 벌어지는 틈(직선 거리) = 2 × 기준치수 × sin(θ/2) */
   fullMm: number;
   /** V-컷 깊이 = 기준치수 (mm) */
   depthMm: number;
@@ -59,6 +60,12 @@ export interface SegmentResult {
   /** 평평한 자재에서 두 꺾임 중심선 사이 마킹 거리 A (mm) */
   markingAmm: number;
   fieldBendOk: boolean;
+  /** 마킹 간격이 이 값(상하 꺾임의 V-컷 한쪽 폭)보다 커야 두 꺾임이 겹치지 않는다. 좌우 꺾임은 0 */
+  minMarkingMm: number;
+  /** 두 꺾임이 겹치지 않아 가공할 수 있는지 */
+  feasible: boolean;
+  /** 이 각도·레일 높이에서 가공할 수 있는 최소 높이차 (m). 좌우 꺾임은 0 */
+  minRiseM: number;
 }
 
 export function calcSegment(i: SegmentInput): SegmentResult | null {
@@ -73,9 +80,11 @@ export function calcSegment(i: SegmentInput): SegmentResult | null {
   const refMm = i.direction === 'vertical' ? i.heightMm : i.widthMm;
   const half = angleDeg < 90 ? refMm * Math.tan(rad(angleDeg / 2)) : refMm;
 
-  const cut = (index: 1 | 2, kind: CutKind, innerRail?: 'toward' | 'away'): BendCut => ({
-    index, kind, innerRail, halfMm: half, fullMm: half * 2, depthMm: refMm,
-  });
+  // 일자 절개는 잘라 내는 폭이 없고, 접으면 윗면의 두 끝이 θ 만큼 벌어진다 → 현의 길이 2·r·sin(θ/2)
+  const gap = 2 * refMm * Math.sin(rad(angleDeg / 2));
+  const cut = (index: 1 | 2, kind: CutKind, innerRail?: 'toward' | 'away'): BendCut => (kind === 'slit'
+    ? { index, kind, innerRail, halfMm: gap / 2, fullMm: gap, depthMm: refMm }
+    : { index, kind, innerRail, halfMm: half, fullMm: half * 2, depthMm: refMm });
 
   let bends: [BendCut, BendCut];
   if (i.direction === 'vertical') {
@@ -94,6 +103,9 @@ export function calcSegment(i: SegmentInput): SegmentResult | null {
     ? slopeLengthM * 1000
     : slopeLengthM * 1000 + i.widthMm * Math.tan(rad(angleDeg / 2));
 
+  // 상하 꺾임: V-컷이 사선 구간 쪽으로 half 만큼 들어오므로, 꺾임 사이가 그보다 짧으면 맞은편 꺾임을 넘어간다.
+  // 좌우 꺾임은 A = 사선 길이 + half 라서 항상 여유가 있다.
+  const minMarkingMm = i.direction === 'vertical' && !isVerticalRiser ? half : 0;
   return {
     angleDeg,
     isVerticalRiser,
@@ -102,6 +114,9 @@ export function calcSegment(i: SegmentInput): SegmentResult | null {
     bends,
     markingAmm,
     fieldBendOk: angleDeg <= FIELD_BEND_MAX_DEG,
+    minMarkingMm,
+    feasible: markingAmm > minMarkingMm,
+    minRiseM: (minMarkingMm * Math.sin(rad(angleDeg))) / 1000,
   };
 }
 

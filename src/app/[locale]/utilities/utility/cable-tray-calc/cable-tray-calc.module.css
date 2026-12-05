@@ -156,6 +156,7 @@
 
 .cut_num { font-size: 1.7rem; font-weight: 800; color: var(--text-primary); }
 .cut_num_key { color: var(--ct-cut); }
+.cut_num_slit { color: var(--ct-slit); }
 .cut_unit { font-size: 0.85rem; color: var(--text-muted); }
 .cut_label { font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.2rem; }
 
@@ -281,7 +282,7 @@
 .sub_title { font-size: 1rem; font-weight: 800; color: var(--text-primary); margin: 0.5rem 0 0; }
 
 .work { margin: 0; display: flex; flex-direction: column; gap: 0.75rem; }
-.work .view3d_svg { max-width: 100%; }
+.work .view3d_svg { max-width: 640px; }
 .work_head {
   display: flex;
   gap: 0.75rem;
