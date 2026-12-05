@@ -6,6 +6,9 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 export const ADMIN_COOKIE = 'uh_admin';
+/** 관리자 본인 브라우저 표시 — 방문 통계에서 뺀다. 로그인이 풀려도(7일) 1년 동안 남고, 로그아웃해도 지우지 않는다 */
+export const SELF_COOKIE = 'uh_self';
+const SELF_DAYS = 365;
 const SESSION_DAYS = 7;
 /** 너무 짧은 비밀번호로는 관리자 공간을 켜지 않는다 */
 export const MIN_PASSWORD = 12;
@@ -34,6 +37,13 @@ export async function startSession() {
     sameSite: 'strict',
     path: '/',
     maxAge: SESSION_DAYS * 86400,
+  });
+  jar.set(SELF_COOKIE, '1', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: SELF_DAYS * 86400,
   });
 }
 

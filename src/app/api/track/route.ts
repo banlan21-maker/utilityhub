@@ -1,6 +1,8 @@
 // 방문·이벤트 기록. IP·쿠키는 저장하지 않고, 하루마다 바뀌는 해시로 그날의 방문자 수만 센다.
 import { createHash } from 'node:crypto';
+import { cookies } from 'next/headers';
 import { adminDb } from '@/lib/admin/db';
+import { ADMIN_COOKIE, SELF_COOKIE } from '@/lib/admin/auth';
 
 const BOT = /bot|crawl|spider|slurp|bingpreview|facebookexternalhit|headless|lighthouse|pagespeed|gtmetrix|curl|wget|python|axios|node-fetch|go-http|java\//i;
 const OWN_HOST = /(^|\.)theutilhub\.com$/i;
@@ -14,6 +16,9 @@ export async function POST(req: Request) {
 
   const ua = req.headers.get('user-agent') ?? '';
   if (!ua || BOT.test(ua)) return done();
+  // 관리자 본인 방문은 세지 않는다 (한 번이라도 /admin 에 로그인한 브라우저)
+  const jar = await cookies();
+  if (jar.has(SELF_COOKIE) || jar.has(ADMIN_COOKIE)) return done();
   // 다른 사이트에서 보낸 요청은 버린다
   const origin = req.headers.get('origin') ?? req.headers.get('referer') ?? '';
   try {
