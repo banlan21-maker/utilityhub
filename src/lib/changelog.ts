@@ -13,6 +13,7 @@ export interface ChangeEntry {
 }
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-05', type: 'fix', href: '/utilities/utility/paint-calc', ko: '도장 계산기 — 손실률 칸을 비우면 NaN이 보이던 문제, 희석률 빈칸은 0으로, ℉ 화면 판정 경계 정리', en: 'Paint Calculator — no more NaN when the loss field is empty, blank thinner counts as 0, ℉ verdicts match the shown spread' },
   { date: '2026-12-05', type: 'update', href: '/utilities/security/peek-proof', ko: '어깨너머 시선 차단 에디터 — 긴 문장 자동 줄바꿈, 위·아래 줄 살짝 흐리게(끄기 가능), 다른 창으로 가면 자동 가리기, 입력 없으면 가리기', en: 'Shoulder-Surfing Blocker — long lines wrap, lines above and below lightly blurred (optional), auto-blur when you switch windows or stop typing' },
   { date: '2026-12-05', type: 'update', href: '/utilities/design/tile-visualizer', ko: '욕실 타일 시뮬레이터 — 크기별 1㎡ 장수, 벽·바닥 한 면 장수와 자르는 장수, 줄눈재 소요량 기준표', en: 'Bathroom Tile Visualizer — tiles per m², per-wall counts and cuts, grout quantity charts' },
   { date: '2026-12-05', type: 'update', href: '/utilities/lifestyle/coffee-yield-calc', ko: '커피 브루잉 수율 계산기 — 원두량별 물 양, 핸드드립·에스프레소 추출 수율 기준표', en: 'Coffee Brew Yield Calculator — water by dose, filter and espresso extraction yield charts' },

@@ -205,7 +205,7 @@ export default function PaintCalcClient({ seo, initialTab, initialArea }: { seo?
     : !(rmN > 0 && rmN <= 100) ? L('습도 기준은 1~100%로 넣으세요.', 'Humidity limit must be 1–100 %.')
     : null;
   const dew = Number.isFinite(tN) && Number.isFinite(rhN) && !dewErr
-    ? judgeDew({ tempC: toC(tN), rh: rhN, surfaceC: Number.isFinite(sN) ? toC(sN) : null, marginC: us ? (mN * 5) / 9 : mN, rhMax: rmN })
+    ? judgeDew({ tempC: toC(tN), rh: rhN, surfaceC: Number.isFinite(sN) ? toC(sN) : null, marginC: us ? (mN * 5) / 9 : mN, rhMax: rmN, displayScale: us ? 1.8 : 1 })
     : null;
   const tempGap = dew && dew.surfaceMeasured && Math.abs(dew.surfaceC - toC(tN)) >= 20;
   const verdictText = (v: Verdict) => (v === 'ok' ? L('도장 가능', 'OK to paint') : v === 'caution' ? L('주의 — 가능하지만 여유가 적음', 'Caution — OK, but little margin') : L('도장 불가', 'Do not paint'));
@@ -235,7 +235,8 @@ export default function PaintCalcClient({ seo, initialTab, initialArea }: { seo?
   };
 
   /* ── ② 도막 두께 ── */
-  const fv = num(filmVal), so = num(solids), th = num(thinner);
+  // 희석률 칸을 비우면 "시너 안 넣음"(0)으로 본다
+  const fv = num(filmVal), so = num(solids), th = thinner.trim() === '' ? 0 : num(thinner);
   const filmErr = !(fv > 0 && so > 0) ? null
     : so > 100 ? L('부피 고형분은 100%를 넘을 수 없습니다.', 'Volume solids cannot exceed 100 %.')
     : !(th >= 0 && th <= 50) ? L('희석률은 0~50%로 넣으세요.', 'Thinner must be 0–50 %.')

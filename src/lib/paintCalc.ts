@@ -41,6 +41,8 @@ export interface DewInput {
   surfaceC?: number | null;
   marginC?: number;
   rhMax?: number;
+  /** 화면 온도 단위로 바꾸는 배율 (℃ = 1, ℉ = 1.8). 판정을 화면에 보이는 소수 1자리 값으로 하려고 쓴다 */
+  displayScale?: number;
 }
 
 export interface DewResult {
@@ -68,14 +70,17 @@ export function judgeDew(i: DewInput): DewResult {
   const surfaceMeasured = i.surfaceC != null && Number.isFinite(i.surfaceC);
   const surfaceC = surfaceMeasured ? (i.surfaceC as number) : i.tempC;
   const spread = surfaceC - dp;
-  // 판정은 화면에 보이는 소수 1자리 값으로 한다 (2.95 가 "3.0 → 불가"로 보이는 일이 없게)
+  // 판정은 화면에 보이는 소수 1자리 값으로 한다 (2.95 가 "3.0 → 불가"로 보이는 일이 없게).
+  // ℉ 화면이면 ℉ 로 바꾼 값을 반올림해 비교한다.
+  const k = i.displayScale ?? 1;
   const r1 = (n: number) => Math.round(n * 10) / 10;
+  const shown = r1(spread * k);
   const reasons: DewResult['reasons'] = [];
-  if (r1(spread) < marginC) reasons.push('spread');
+  if (shown < r1(marginC * k)) reasons.push('spread');
   if (r1(i.rh) > rhMax) reasons.push('rh');
   let verdict: Verdict = reasons.length ? 'no' : 'ok';
   if (verdict === 'ok') {
-    if (r1(spread) < marginC + CAUTION_MARGIN_C) reasons.push('spreadNear');
+    if (shown < r1((marginC + CAUTION_MARGIN_C) * k)) reasons.push('spreadNear');
     if (r1(i.rh) > rhMax - CAUTION_RH) reasons.push('rhNear');
     if (reasons.length) verdict = 'caution';
   }
@@ -130,7 +135,8 @@ export interface CoatResult {
 export const theoreticalRate = (solidsPct: number, dftUm: number) => (10 * solidsPct) / dftUm;
 
 export function coatQuantity(areaM2: number, c: CoatInput): CoatResult | null {
-  if (!(areaM2 > 0 && c.solidsPct > 0 && c.dftUm > 0 && c.canL > 0) || c.lossPct < 0 || c.lossPct >= 100) return null;
+  // 손실률 칸이 비면 NaN — "NaN통"이 보이지 않게 범위 밖과 같이 계산하지 않는다
+  if (!(areaM2 > 0 && c.solidsPct > 0 && c.dftUm > 0 && c.canL > 0 && c.lossPct >= 0 && c.lossPct < 100)) return null;
   const theoretical = theoreticalRate(c.solidsPct, c.dftUm);
   const practical = theoretical * (1 - c.lossPct / 100);
   const liters = areaM2 / practical;
