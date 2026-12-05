@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useLocale } from 'next-intl';
-import { Weight, Copy, ShoppingCart, Plus, Trash2 } from 'lucide-react';
+import { Weight, Copy, ShoppingCart, Plus, Trash2, PaintRoller } from 'lucide-react';
+import { Link } from '@/i18n/routing';
 import NavigationActions from '@/app/components/NavigationActions';
 import ToolHeader from '@/app/components/ToolHeader';
 import RelatedTools from '@/app/components/RelatedTools';
@@ -443,6 +444,11 @@ export default function MetalWeightCalcClient({ seo }: { seo?: React.ReactNode }
               <div className={s.res_row}><span>{L('단면적', 'Section area')}</span><strong>{kg(result.areaMm2, 1)} ㎟ ({kg(result.areaMm2 / 100, 2)} ㎠)</strong></div>
               <div className={s.res_row}><span>{L(`순중량 (${qty}개)`, `Net weight (${qty} pcs)`)}</span><strong>{kg(result.netKg)} kg</strong></div>
               <div className={s.res_row}><span>{L('도장 면적', 'Paint area')}</span><strong>{kg(result.paintM2, 3)} ㎡</strong></div>
+              {result.paintM2 > 0 && (
+                <Link className={s.paint_link} href={`/utilities/utility/paint-calc?tab=coverage&area=${Math.round(result.paintM2 * 100) / 100}`}>
+                  <PaintRoller size={15} />{L('이 면적으로 도료 소요량 계산 →', 'Work out paint for this area →')}
+                </Link>
+              )}
               {matCost > 0 && <div className={s.res_row}><span>{L('자재비 (발주 중량 기준)', 'Material cost')}</span><strong>{won(matCost)}</strong></div>}
               {paintCost > 0 && <div className={s.res_row}><span>{L('도장비', 'Paint cost')}</span><strong>{won(paintCost)}</strong></div>}
               {matCost + paintCost > 0 && <div className={`${s.res_row} ${s.res_total}`}><span>{L('합계', 'Total')}</span><strong>{won(matCost + paintCost)}</strong></div>}
@@ -490,6 +496,11 @@ export default function MetalWeightCalcClient({ seo }: { seo?: React.ReactNode }
               <div className={s.total_box}><div className={s.total_label}>{L('총 발주 중량', 'Total order weight')}</div><div className={s.total_num}>{kg(totalKg, 1)} kg</div></div>
               <div className={s.total_box}><div className={s.total_label}>{L('총 금액', 'Total cost')}</div><div className={s.total_num}>{totalCost > 0 ? won(totalCost) : '-'}</div></div>
             </div>
+            {totalPaint > 0 && (
+              <Link className={s.paint_link} href={`/utilities/utility/paint-calc?tab=coverage&area=${Math.round(totalPaint * 100) / 100}`}>
+                <PaintRoller size={15} />{L(`바구니 전체 도장 면적 ${kg(totalPaint, 2)}㎡로 도료 소요량 계산 →`, `Work out paint for the whole list (${kg(totalPaint, 2)} m²) →`)}
+              </Link>
+            )}
             <div className={s.actions}>
               <button type="button" className={`${ui.button} ${ui.primary}`} onClick={copyOrder}><Copy size={16} />{L('발주 내역 복사', 'Copy order list')}</button>
               <button type="button" className={`${ui.button} ${ui.secondary}`} onClick={() => saveBasket([])}><Trash2 size={14} />{L('모두 비우기', 'Clear all')}</button>

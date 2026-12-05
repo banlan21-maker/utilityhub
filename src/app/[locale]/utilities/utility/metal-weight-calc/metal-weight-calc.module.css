@@ -118,3 +118,6 @@
 .actions { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
 .copy_msg { font-size: 0.85rem; font-weight: 700; color: var(--color-primary); }
 
+/* 도장 계산기로 면적 넘기기 */
+.paint_link { display: inline-flex; align-items: center; gap: 0.4rem; align-self: flex-start; padding: 0.45rem 0.8rem; border-radius: 0.6rem; background: var(--tint-violet-bg); border: 1px solid var(--tint-violet-border); color: var(--color-primary); font-size: 0.88rem; font-weight: 700; text-decoration: none; }
+.paint_link:hover { border-color: var(--color-primary); }

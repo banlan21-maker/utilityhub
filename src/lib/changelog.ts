@@ -13,6 +13,8 @@ export interface ChangeEntry {
 }
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-05', type: 'new', href: '/utilities/utility/paint-calc', ko: '도장 계산기 — 이슬점 도장 판정, 도막 두께 WFT·DFT, 도료 소요량·통 수, 2액형 혼합비, 재도장 시각', en: 'Paint Calculator — dew point check, WFT/DFT, paint coverage and cans, two-part mixing, recoat window' },
+  { date: '2026-12-05', type: 'update', href: '/utilities/utility/metal-weight-calc', ko: '금속 중량 계산기 — 도장 면적으로 바로 도료 소요량 계산 (도장 계산기 연결)', en: 'Metal Weight Calculator — send the paint area straight to the Paint Calculator' },
   { date: '2026-12-05', type: 'fix', href: '/utilities/utility/cable-tray-calc', ko: '케이블 트레이 가공 계산기 — 일자 절개 틈 값 정정, 가공할 수 없는 치수·단위 착각 안내', en: 'Cable Tray Calculator — corrected slit gap value, warnings for impossible dimensions and unit mix-ups' },
   { date: '2026-12-05', type: 'update', href: '/utilities/utility/cable-tray-calc', ko: '케이블 트레이 가공 계산기 — 표시·자르기·접기·연결판까지 8단계 3D 작업 순서, 꺾임 이름을 시작·끝으로', en: 'Cable Tray Calculator — 8-step 3D work sequence from marking to splice plates, bends named start and end' },
   { date: '2026-12-05', type: 'update', href: '/utilities/utility/piping-calc', ko: '배관 계산기 — 실제 비율 관 단면도, 행거·치수선이 들어간 배수 구배 도면', en: 'Pipe Calculator — to-scale pipe cross-section and a dimensioned drain slope drawing' },

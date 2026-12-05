@@ -496,6 +496,18 @@ export const TOOL_RELATIONS: Record<string, string[]> = {
     'utilities/utility/metal-weight-calc',
     'utilities/utility/elbow-offset',
   ],
+  'utilities/utility/metal-weight-calc': [
+    'utilities/utility/paint-calc',
+    'utilities/utility/sling-angle-calc',
+    'utilities/utility/piping-calc',
+    'utilities/utility/concrete-calc',
+  ],
+  'utilities/utility/paint-calc': [
+    'utilities/utility/metal-weight-calc',
+    'utilities/utility/piping-calc',
+    'utilities/utility/construction-dictionary',
+    'utilities/utility/unit-converter',
+  ],
   'utilities/utility/elbow-offset': [
     'utilities/utility/piping-calc',
     'utilities/utility/metal-weight-calc',
