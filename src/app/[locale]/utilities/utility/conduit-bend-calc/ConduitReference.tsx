@@ -37,7 +37,7 @@ export default function ConduitReference({ locale }: { locale: string }) {
           <ul>
             <li>벤더 몸통에 찍힌 배수(6.0·2.6·2.0·1.4·1.2)와 줄어듦은 실제 꺾임 반지름을 감안해 반올림한 값입니다. 계산기는 이 값을 기본으로 쓰고, 정확한 삼각값으로 바꿀 수 있습니다.</li>
             <li>두 번째 꺾임 전에는 관을 정확히 180° 돌립니다. 조금만 틀어져도 두 꺾임이 다른 평면에 놓이는 ‘도그레그’가 생겨 관이 바닥에서 뜹니다.</li>
-            <li>옆과 위로 동시에 비키는 롤링 오프셋은 실제 높이를 <code>√(세로² + 옆²)</code>로 구해 같은 방법으로 꺾고, 관을 <code>atan(옆 ÷ 세로)</code>만큼 돌려서 꺾습니다.</li>
+            <li>옆과 위로 동시에 비키는 롤링 오프셋은 실제 높이를 <code>√(세로² + 옆²)</code>로 구해 같은 방법으로 꺾고, 완성된 관을 수직에서 <code>atan(옆 ÷ 세로)</code>만큼 기울여 설치합니다(두 꺾임은 보통 오프셋처럼 한 평면).</li>
           </ul>
         </>
       ) : (
@@ -51,7 +51,7 @@ export default function ConduitReference({ locale }: { locale: string }) {
           <ul>
             <li>The multipliers stamped on hand benders (6.0, 2.6, 2.0, 1.4, 1.2) and their shrink figures are rounded with the real bend radius in mind. The calculator uses them by default; switch to exact trig if you prefer.</li>
             <li>Spin the conduit exactly 180° before the second bend. Even a few degrees off puts the bends in different planes — a dog-leg — and the piece won&apos;t lie flat.</li>
-            <li>For a rolling offset, the true offset is <code>√(rise² + roll²)</code>. Bend that depth as a normal offset, with the conduit rolled <code>atan(roll ÷ rise)</code> from vertical.</li>
+            <li>For a rolling offset, the true offset is <code>√(rise² + roll²)</code>. Bend that depth as a normal offset (both bends in one plane), then install it tilted <code>atan(roll ÷ rise)</code> from vertical.</li>
           </ul>
         </>
       )}
@@ -154,7 +154,7 @@ export default function ConduitReference({ locale }: { locale: string }) {
           <p>
             덕트·보처럼 폭이 넓은 장애물은 오프셋 두 개를 이어 붙인 4점 새들로 넘습니다. 첫 오프셋의 두 번째 표시를 장애물 앞면 + 줄어듦에 두고, 세 번째 표시는 거기서 장애물 폭만큼 떨어뜨립니다.
             90° 세우기는 <code>표시 = 세울 높이 − 공제값</code>으로, 표시를 벤더 화살표에 맞춰 꺾습니다. 공제값(take-up)은 벤더 머리마다 정해져 있어 몸통에 찍혀 있습니다.
-            두 번째 90°를 반대쪽으로 꺾는 백투백은 첫 90°의 바깥면에서 원하는 거리를 재어 표시하고 별표(★)에 맞춥니다.
+            두 관이 같은 쪽으로 서는 U자 백투백은 첫 90°의 바깥면에서 원하는 거리를 재어 표시하고, 벤더를 반대로 놓아 표시를 별표(★)에 맞춰 꺾습니다.
             한국 현장의 후강·박강 전선관용 벤더도 원리는 같으니, 쓰는 벤더의 공제값을 mm로 넣으면 됩니다.
           </p>
         </>
@@ -164,7 +164,7 @@ export default function ConduitReference({ locale }: { locale: string }) {
           <p>
             Wide obstructions such as ducts or beams take a four-point saddle — two offsets back to back. Put the second mark at the face of the obstruction plus shrink, and the third mark one obstruction width further along.
             A 90° stub-up is simply <code>mark = stub height − take-up</code>, lined up with the arrow. Take-up (also called deduct) belongs to the bender shoe and is usually stamped on it.
-            For a back-to-back 90, measure the second length from the back of the first 90, mark it, and line that mark up with the star.
+            For a back-to-back 90 (both stubs pointing the same way, a U), measure the second length from the back of the first 90, mark it, turn the bender around and line that mark up with the star.
           </p>
         </>
       )}

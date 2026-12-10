@@ -69,7 +69,9 @@ export default function WireReference({ locale }: { locale: string }) {
           return (
             <li key={z}>
               <strong>{sq(z)} 허용전류</strong>: HFIX 전선관(B1) 단상 {a(b1s)}A · 3상 {a(b1t)}A, CV 직접 고정(C) 단상 {a(cs)}A · 3상 {a(ct)}A
-              {' '}→ 전선관 단상이면 차단기 {maxBreaker(b1s)}A까지
+              {z < MIN_INDOOR_SIZE
+                ? <> → 옥내 배선 최소 굵기({MIN_INDOOR_SIZE}sq)보다 가늘어 계산기는 권하지 않습니다</>
+                : <>{' '}→ 전선관 단상이면 차단기 {maxBreaker(b1s)}A까지</>}
             </li>
           );
         })}
@@ -102,12 +104,13 @@ export default function WireReference({ locale }: { locale: string }) {
       <h3>굵기별 쓸 수 있는 최대 차단기 (HFIX 전선관 B1, 30℃, 1회로)</h3>
       <div className={r.table_wrap}>
         <table className={r.table}>
-          <caption>허용전류 이하인 가장 큰 표준 차단기 정격(KEC 212.4.1). 온도가 높거나 회로가 여럿이면 보정 후 허용전류로 다시 고릅니다.</caption>
+          <caption>허용전류 이하인 가장 큰 표준 차단기 정격(KEC 212.4.1). 온도가 높거나 회로가 여럿이면 보정 후 허용전류로 다시 고릅니다. * 옥내 배선 최소 굵기({MIN_INDOOR_SIZE}sq)보다 가는 전선 — 참고값.</caption>
           <thead><tr><th>굵기</th><th>단상 허용전류</th><th>단상 차단기</th><th>3상 허용전류</th><th>3상 차단기</th></tr></thead>
           <tbody>
             {SIZES.filter(z => z <= 240).map(z => {
               const s1 = ampacity('xlpe', 2, 'B1', z), t3 = ampacity('xlpe', 3, 'B1', z);
-              return <tr key={z}><td>{sq(z)}</td><td>{a(s1)}A</td><td>{maxBreaker(s1)}A</td><td>{a(t3)}A</td><td>{maxBreaker(t3)}A</td></tr>;
+              const low = z < MIN_INDOOR_SIZE ? '*' : '';
+              return <tr key={z}><td>{sq(z)}{low}</td><td>{a(s1)}A</td><td>{maxBreaker(s1)}A{low}</td><td>{a(t3)}A</td><td>{maxBreaker(t3)}A{low}</td></tr>;
             })}
           </tbody>
         </table>
@@ -129,11 +132,11 @@ export default function WireReference({ locale }: { locale: string }) {
       <h3>여러 회로를 함께 시설할 때 저감계수</h3>
       <div className={r.table_wrap}>
         <table className={r.table}>
-          <caption>KS C IEC 60364-5-52 표 B.52.17. 전선관·묶음은 항목 1, 통풍형 트레이 1단은 항목 4. 표에 없는 회로 수는 더 많은 쪽 값으로 봅니다.</caption>
+          <caption>KS C IEC 60364-5-52 표 B.52.17. 전선관·묶음은 항목 1, 통풍형 트레이 1단은 항목 4. 표에 없는 회로 수는 더 많은 쪽 값으로 보고, 트레이 1단은 9회로를 넘어도 더 줄이지 않습니다(0.72).</caption>
           <thead><tr><th>회로 수</th>{GROUP_BUNCHED.map(([n]) => <th key={n}>{n}</th>)}</tr></thead>
           <tbody>
             <tr><td>전선관·묶음</td>{GROUP_BUNCHED.map(([n, f]) => <td key={n}>{f.toFixed(2)}</td>)}</tr>
-            <tr><td>트레이 1단</td>{GROUP_BUNCHED.map(([n]) => { const hit = GROUP_TRAY.find(([c]) => c === n); return <td key={n}>{hit ? hit[1].toFixed(2) : '—'}</td>; })}</tr>
+            <tr><td>트레이 1단</td>{GROUP_BUNCHED.map(([n]) => { const hit = GROUP_TRAY.find(([c]) => c === n); return <td key={n}>{(hit ?? GROUP_TRAY[GROUP_TRAY.length - 1])[1].toFixed(2)}</td>; })}</tr>
           </tbody>
         </table>
       </div>

@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
+import { Spline } from 'lucide-react';
 import ConduitBendClient from './ConduitBendClient';
+import ToolHeader from '@/app/components/ToolHeader';
 import ConduitReference from './ConduitReference';
 import SeoSection from '@/app/components/SeoSection';
 import { SEO } from './seo-content';
@@ -58,7 +60,11 @@ export default async function ConduitBendPage({ params }: { params: Promise<{ lo
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareSchema) }} />
       {/* 영문 FAQPage는 화면의 영어 FAQ와 같도록 SeoSection이 내보낸다 */}
       {isKo && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />}
-      <ConduitBendClient seo={<><ConduitReference locale={locale} /><SeoSection ko={SEO.ko} en={SEO.en} /></>} />
+      <ConduitBendClient
+        header={<ToolHeader icon={<Spline />} title={isKo ? '전선관 벤딩 계산기' : 'Conduit Bending Calculator'} subtitle={isKo
+          ? '오프셋·3점 새들·4점 새들·90° 세우기 — 관 끝에서 어디에 표시하고 벤더 어느 표시에 맞출지 바로 알려 줍니다.'
+          : 'Offsets, 3- and 4-point saddles and 90° stubs — exactly where to mark the conduit and which bender mark to line up with.'} />}
+        seo={<><ConduitReference locale={locale} /><SeoSection ko={SEO.ko} en={SEO.en} /></>} />
     </>
   );
 }

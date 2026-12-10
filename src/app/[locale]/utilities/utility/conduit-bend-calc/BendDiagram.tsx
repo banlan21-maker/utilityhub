@@ -156,8 +156,9 @@ function ShapeSvg({ kind, marks, height, obstacleAt = 0, width = 0, fmt, ko, tit
           <text key={i} x={X(p.x)} y={Y(p.y) - 10} textAnchor="middle" className={s.t_mark}>{CIRCLED[i]}</text>
         ))}
         <line x1={hx} y1={Y(0)} x2={hx} y2={Y(height)} className={s.dim} markerStart={`url(#cb-arr2-${id})`} markerEnd={`url(#cb-arr2-${id})`} />
-        <text x={hx - 6} y={(Y(0) + Y(height)) / 2 + 4} textAnchor="end" className={s.t_dim}>{fmt(height)}</text>
-        {kind === 'stub' && <text x={X(0) + 12} y={Y(height) + 4} className={s.t_small}>{ko ? '세운 높이 (관 끝 → 꺾인 바깥면)' : 'Stub height (end → back of bend)'}</text>}
+        {/* 높이 숫자는 치수선 위쪽 끝에 — 왼쪽 여백이 좁은 휴대폰 그림에서도 잘리지 않게 */}
+        <text x={hx - 8} y={Y(height) - 10} textAnchor="start" className={s.t_dim}>{fmt(height)}</text>
+        {kind === 'stub' && <text x={X(0) + 12} y={Y(height) + 22} className={s.t_small}>{ko ? '세운 높이 (관 끝 → 꺾인 바깥면)' : 'Stub height (end → back of bend)'}</text>}
         <defs>
           <marker id={`cb-arr2-${id}`} viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M0,0 L10,5 L0,10 z" className={s.arrowhead} />

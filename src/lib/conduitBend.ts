@@ -76,6 +76,8 @@ export interface OffsetResult {
 export type Fail = { ok: false; reason: 'input' | 'too-short' | 'stub-short' };
 
 const pos = (n: number) => Number.isFinite(n) && n > 0;
+/** 0 이상 유한한 수 (거리는 0 도 된다 — 관 끝 바로 앞) */
+const nonneg = (n: number) => Number.isFinite(n) && n >= 0;
 
 /**
  * 오프셋 — depth: 비켜 갈 높이, toObstacle: 관 끝에서 장애물(또는 오프셋이 끝나야 할 곳)까지.
@@ -83,7 +85,7 @@ const pos = (n: number) => Number.isFinite(n) && n > 0;
  * toward = false: 관 끝 쪽 기준점에서 오프셋을 시작 → 첫 표시 = 거리, 줄어듦은 관 반대쪽 끝으로 간다.
  */
 export function offset(depth: number, deg: number, toObstacle: number, toward = true, basisWanted: Basis = 'chart'): OffsetResult | Fail {
-  if (!pos(depth) || !(deg > 0 && deg < 90) || !(toObstacle >= 0)) return { ok: false, reason: 'input' };
+  if (!pos(depth) || !(deg > 0 && deg < 90) || !nonneg(toObstacle)) return { ok: false, reason: 'input' };
   const { multiplier, shrinkPer, basis } = factors(deg, basisWanted);
   const between = depth * multiplier;
   const shrink = depth * shrinkPer;
@@ -119,7 +121,7 @@ export interface Saddle3Result {
 
 /** 3점 새들 — height: 장애물 높이(관 바닥에서 넘을 높이), toCenter: 관 끝에서 장애물 가운데까지 */
 export function saddle3(height: number, toCenter: number, type: Saddle3Type = 45): Saddle3Result | Fail {
-  if (!pos(height) || !(toCenter >= 0)) return { ok: false, reason: 'input' };
+  if (!pos(height) || !nonneg(toCenter)) return { ok: false, reason: 'input' };
   const t = SADDLE3[type];
   const shrinkToCenter = height * t.shrink;
   const center = toCenter + shrinkToCenter;
@@ -150,7 +152,7 @@ export interface Saddle4Result {
  * 두 번째 표시가 장애물 앞면에 오도록 줄어듦을 더하고, 세 번째 표시 = 두 번째 + 폭.
  */
 export function saddle4(height: number, deg: number, toEdge: number, width: number, basisWanted: Basis = 'chart'): Saddle4Result | Fail {
-  if (!pos(height) || !pos(width) || !(deg > 0 && deg < 90) || !(toEdge >= 0)) return { ok: false, reason: 'input' };
+  if (!pos(height) || !pos(width) || !(deg > 0 && deg < 90) || !nonneg(toEdge)) return { ok: false, reason: 'input' };
   const { multiplier, shrinkPer, basis } = factors(deg, basisWanted);
   const between = height * multiplier;
   const shrink = height * shrinkPer;

@@ -28,32 +28,35 @@ export function trackEvent(name: string) {
   send({ p: window.location.pathname, e: name });
 }
 
-/** '/ko/utilities/utility/paint-calc' → 'paint-calc' (도구 페이지가 아니면 '') */
+/**
+ * '/ko/utilities/utility/paint-calc' → 'paint-calc' (도구 페이지가 아니면 '').
+ * 도구 아래 하위 페이지(예: 퀴즈 빌더의 /play 풀이 화면)는 그 도구를 쓴 것이 아니므로 제외한다.
+ */
 export function toolSlug(path: string): string {
-  const m = path.match(/^\/(?:ko|en)\/utilities\/[^/]+\/([^/?#]+)/);
+  const m = path.match(/^\/(?:ko|en)\/utilities\/[^/]+\/([^/?#]+)\/?$/);
   return m ? m[1] : '';
 }
 
 export type ToolAction = 'use' | 'copy' | 'download' | 'share' | 'print';
 
 // 페이지 조회 한 번에 같은 동작은 한 번만 보낸다 → "이 방문에서 복사까지 했는가"를 센다 (기록 양도 작게)
-let seenPath = '';
 const seen = new Set<string>();
+
+/** 새 페이지 조회가 시작될 때(PageViewTracker 가 주소 바뀔 때마다) 부른다 — 같은 도구에 다시 와도 다시 센다 */
+export function resetToolActions() {
+  seen.clear();
+}
 
 /**
  * 도구 실사용 기록 — 이벤트 이름은 '도구 주소:동작' (예: 'paint-calc:copy').
- * 복사·다운로드·공유·인쇄도 도구를 쓴 것이므로 'use' 를 함께 남긴다.
+ * 복사·다운로드·인쇄는 도구를 쓴 것이므로 'use' 를 함께 남긴다. 공유는 써 보지 않고도 누를 수 있어 'use' 로 치지 않는다.
  */
 export function trackToolAction(action: ToolAction) {
   if (typeof window === 'undefined') return;
   const path = window.location.pathname;
   const slug = toolSlug(path);
   if (!slug) return;
-  if (seenPath !== path) {
-    seenPath = path;
-    seen.clear();
-  }
-  for (const a of action === 'use' ? ['use'] : ['use', action]) {
+  for (const a of action === 'use' ? ['use'] : action === 'share' ? ['share'] : ['use', action]) {
     if (seen.has(a)) continue;
     seen.add(a);
     send({ p: path, e: `${slug}:${a}` });
@@ -70,8 +73,8 @@ let installed = false;
 /**
  * 모든 도구에 공통으로 실사용 감지를 붙인다 (도구 코드를 하나하나 고치지 않음).
  * - 사용: 도구 영역에서 입력·선택·버튼 누름·파일 끌어 놓기
- * - 복사: navigator.clipboard.writeText (공유 바의 링크 복사는 제외)
- * - 다운로드: download 속성이 있는 링크 클릭 (코드로 만든 a.click() 포함)
+ * - 복사: navigator.clipboard.writeText·write(이미지), document.execCommand('copy') (공유 바의 링크 복사는 제외)
+ * - 다운로드: download 속성이 있는 링크 클릭 (코드로 만든 a.click(), file-saver·jsPDF 의 dispatchEvent(click) 포함)
  * - 인쇄: window.print()
  * 입력한 내용·파일 이름은 보내지 않는다. 동작 종류만 보낸다.
  */
@@ -101,6 +104,12 @@ export function installToolTracking() {
       if (this.hasAttribute('download')) trackToolAction('download');
       return click.call(this);
     };
+    // file-saver·jsPDF 는 화면에 없는 링크에 dispatchEvent(new MouseEvent('click')) 로 내려받는다
+    const dispatch = EventTarget.prototype.dispatchEvent;
+    proto.dispatchEvent = function (this: HTMLAnchorElement, ev: Event) {
+      if (ev?.type === 'click' && this.hasAttribute('download')) trackToolAction('download');
+      return dispatch.call(this, ev);
+    };
   } catch { /* 무시 */ }
 
   try {
@@ -112,6 +121,22 @@ export function installToolTracking() {
         return write(text);
       };
     }
+    if (cb?.write) {
+      const writeItems = cb.write.bind(cb);
+      cb.write = (data: ClipboardItems) => {
+        trackToolAction('copy');
+        return writeItems(data);
+      };
+    }
+  } catch { /* 무시 */ }
+
+  try {
+    // 오래된 브라우저용 복사 방식
+    const exec = document.execCommand.bind(document);
+    document.execCommand = (commandId: string, showUI?: boolean, value?: string) => {
+      if (commandId?.toLowerCase() === 'copy') trackToolAction('copy');
+      return exec(commandId, showUI, value);
+    };
   } catch { /* 무시 */ }
 
   try {

@@ -3,25 +3,31 @@ import { visitDaily, visitTop, type TopRow } from '@/lib/admin/data';
 import { setupStatus } from '@/lib/admin/db';
 import { PageHead, SetupGuide, fmt } from '../ui';
 import BarChart from '../BarChart';
-import { eventName, pageName, toolName } from '../pageName';
+import { eventName, kstToday, pageName, toolName } from '../pageName';
 import { toolSlug } from '@/lib/track';
 import s from '../../admin.module.css';
 
 const RANGES = [7, 30, 90] as const;
+/** 도구 실사용 기록을 시작한 날 (한국 날짜) — 사용률은 이 날 이후만 비교한다 */
+const USAGE_SINCE = '2026-12-10';
 const COUNTRY: Record<string, string> = { KR: '한국', US: '미국', JP: '일본', CN: '중국', VN: '베트남', IN: '인도', GB: '영국', CA: '캐나다', DE: '독일', AU: '호주', PH: '필리핀', SG: '싱가포르', TW: '대만', '?': '알 수 없음' };
 
 export default async function Stats({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
   const d = Number((await searchParams).d);
   const days = (RANGES as readonly number[]).includes(d) ? d : 30;
-  const [daily, pages, refs, countries, devices, locales, events, allPages] = await Promise.all([
+  // 사용률의 분모(방문자)와 분자(사용)가 같은 기간이 되게, 기록 시작 전 날짜는 빼고 센다
+  const sinceDays = Math.floor((Date.parse(kstToday()) - Date.parse(USAGE_SINCE)) / 86400_000) + 1;
+  const usageDays = Math.max(1, Math.min(days, sinceDays));
+  const [daily, pages, refs, countries, devices, locales, events, allPages, usageEvents] = await Promise.all([
     visitDaily(days),
     visitTop(days, 'path', 30),
     visitTop(days, 'referrer', 15),
     visitTop(days, 'country', 12),
     visitTop(days, 'device', 5),
     visitTop(days, 'locale', 5),
-    visitTop(days, 'event', 500),
-    visitTop(days, 'path', 500),
+    visitTop(days, 'event', 20),
+    visitTop(usageDays, 'path', 500),
+    visitTop(usageDays, 'event', 500),
   ]);
 
   if (!daily.ok) {
@@ -69,11 +75,11 @@ export default async function Stats({ searchParams }: { searchParams: Promise<{ 
         <div className={s.stack}>
           <TopTable title="유입 경로 (외부 사이트)" res={refs} label={(k) => (k === '(direct)' ? '직접 방문·앱·북마크' : k)} />
           <TopTable title="국가" res={countries} label={(k) => `${COUNTRY[k] ?? k} (${k})`} />
-          <TopTable title="버튼 이벤트" res={events.ok ? { ok: true, data: events.data.slice(0, 20) } : events} label={eventName} empty="아직 이벤트가 없습니다 (입력·복사·다운로드 등)." />
+          <TopTable title="버튼 이벤트" res={events} label={eventName} empty="아직 이벤트가 없습니다 (입력·복사·다운로드 등)." />
         </div>
       </div>
 
-      <ToolUsage pages={allPages.ok ? allPages.data : []} events={events.ok ? events.data : []} />
+      <ToolUsage pages={allPages.ok ? allPages.data : []} events={usageEvents.ok ? usageEvents.data : []} days={usageDays} />
     </>
   );
 }
@@ -128,7 +134,7 @@ const USE_ACTIONS = ['copy', 'download', 'share'] as const;
  * 도구별 실제 사용 — 방문자 중 도구에서 입력·버튼·파일 올리기를 한 사람의 비율.
  * 방문자는 ko·en 페이지를 더한 값, 사용·복사 등은 "그 동작을 한 방문"의 방문자 수.
  */
-function ToolUsage({ pages, events }: { pages: TopRow[]; events: TopRow[] }) {
+function ToolUsage({ pages, events, days }: { pages: TopRow[]; events: TopRow[]; days: number }) {
   const rows = new Map<string, { visitors: number; use: number; copy: number; download: number; share: number }>();
   const row = (slug: string) => {
     let r = rows.get(slug);
@@ -152,7 +158,7 @@ function ToolUsage({ pages, events }: { pages: TopRow[]; events: TopRow[] }) {
     <section className={s.card} style={{ marginTop: '1rem' }}>
       <div className={s.cardHead}>
         <h2 className={s.cardTitle}>도구별 실제 사용</h2>
-        <span className={s.cardNote}>사용 = 도구에서 값을 넣거나 버튼·파일을 쓴 방문자 · 2026-12-10 배포 이후부터 기록</span>
+        <span className={s.cardNote}>최근 {days}일 · 사용 = 도구에서 값을 넣거나 버튼·파일을 쓴 방문자 · 기록은 {USAGE_SINCE}부터라 그 전 날짜는 빼고 비교</span>
       </div>
       {list.length && anyUse ? (
         <div className={s.tableWrap}>

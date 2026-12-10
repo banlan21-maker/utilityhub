@@ -2,9 +2,8 @@
 
 import { useState } from 'react';
 import { useLocale } from 'next-intl';
-import { Spline, Copy } from 'lucide-react';
+import { Copy } from 'lucide-react';
 import NavigationActions from '@/app/components/NavigationActions';
-import ToolHeader from '@/app/components/ToolHeader';
 import RelatedTools from '@/app/components/RelatedTools';
 import ShareBar from '@/app/components/ShareBar';
 import { ui } from '@/app/components/ui';
@@ -26,7 +25,11 @@ const TABS: Tab[] = ['offset', 'saddle3', 'saddle4', 'stub'];
 const CIRCLED = ['①', '②', '③', '④'];
 
 /** 입력 글자 → 숫자 (인치는 12 3/8 · 4' 2 같은 현장 표기도 읽는다) */
-const readLen = (raw: string, u: Units) => (u === 'in' ? parseInches(raw) : raw.trim() === '' ? NaN : Number(raw.replace(/,/g, '')));
+const readLen = (raw: string, u: Units) => {
+  if (u === 'in') return parseInches(raw);
+  const t = raw.trim().replace(/,/g, '');
+  return /^\d*\.?\d+$/.test(t) ? Number(t) : NaN;
+};
 /** 숫자 → 입력칸에 다시 넣을 글자 */
 const writeLen = (v: number, u: Units) => {
   if (!Number.isFinite(v)) return '';
@@ -34,7 +37,8 @@ const writeLen = (v: number, u: Units) => {
   return inchFrac(v).replace('″', '').replace(/\u00a0/g, ' ');
 };
 
-export default function ConduitBendClient({ seo }: { seo?: React.ReactNode }) {
+/** header·seo 는 page.tsx(서버)에서 만들어 넘긴다 — h1 과 설명이 서버 HTML 에 들어가게 (룰북 1.55) */
+export default function ConduitBendClient({ header, seo }: { header?: React.ReactNode; seo?: React.ReactNode }) {
   const locale = useLocale();
   const ko = locale === 'ko';
   const L = (k: string, e: string) => (ko ? k : e);
@@ -141,13 +145,13 @@ export default function ConduitBendClient({ seo }: { seo?: React.ReactNode }) {
     star: L('벤더 별표(★)에 맞춤', 'line up with the star (★)'),
     center: L('벤더 가운데 표시(◆·눈물방울)에 맞춤', 'line up with the center-of-bend mark'),
   })[m.align];
-  const markCards = (marks: BendMark[]) => (
+  const markCards = (marks: (BendMark & { from?: string })[]) => (
     <ol className={s.marks}>
       {marks.map((m, i) => (
         <li key={i} className={s.mark_card}>
           <span className={s.mark_no}>{CIRCLED[i]}</span>
           <span className={s.mark_val}>{fmtLong(m.at)}</span>
-          <span className={s.mark_sub}>{L('관 끝에서', 'from the end')} · {Math.abs(m.deg)}° · {alignText(m)}</span>
+          <span className={s.mark_sub}>{m.from ?? L('관 끝에서', 'from the end')} · {Math.abs(m.deg)}° · {alignText(m)}</span>
         </li>
       ))}
     </ol>
@@ -184,7 +188,7 @@ export default function ConduitBendClient({ seo }: { seo?: React.ReactNode }) {
   return (
     <div className={s.container}>
       <NavigationActions />
-      <ToolHeader icon={<Spline />} title={titleStr} subtitle={descStr} />
+      {header}
 
       <div className={`${ui.chips} ${s.center}`} role="group" aria-label={L('단위', 'Units')}>
         {chip(units, 'in', switchUnits, L('인치 (1/16 분수)', 'Inches (1/16)'))}
@@ -246,10 +250,12 @@ export default function ConduitBendClient({ seo }: { seo?: React.ReactNode }) {
                 {steps([
                   L(`관 끝에서 ${fmtLong(off.marks[0].at)} 에 ①, ${fmtLong(off.marks[1].at)} 에 ②를 관 둘레로 표시합니다.`, `Mark ① at ${fmtLong(off.marks[0].at)} and ② at ${fmtLong(off.marks[1].at)} from the end, all the way around the conduit.`),
                   L(`①을 벤더 화살표에 맞추고 ${angle}° 꺾습니다.`, `Put ① on the bender arrow and bend ${angle}°.`),
-                  roll2
-                    ? L(`관을 꺾은 방향에서 정확히 180° 돌린 뒤, 비킬 방향 쪽으로 ${nf(roll2.rotate, 1)}° 더 돌립니다(롤링).`, `Spin the conduit exactly 180°, then roll it ${nf(roll2.rotate, 1)}° toward the side offset.`)
-                    : L('관을 정확히 180° 돌려 두 꺾임이 한 평면에 놓이게 합니다. 조금만 틀어져도 관이 비틀려 바닥에서 뜹니다(도그레그).', 'Spin the conduit exactly 180° so both bends stay in one plane (no dog-leg).'),
+                  L('관을 정확히 180° 돌려 두 꺾임이 한 평면에 놓이게 합니다. 조금만 틀어져도 관이 비틀려 바닥에서 뜹니다(도그레그).', 'Spin the conduit exactly 180° so both bends stay in one plane (no dog-leg).'),
                   L(`②를 화살표에 맞추고 같은 ${angle}°로 꺾습니다. 평평한 바닥에 놓고 양쪽 끝이 나란한지 확인합니다.`, `Put ② on the arrow and bend the same ${angle}°. Lay it on a flat floor and check that both ends are parallel.`),
+                  ...(roll2
+                    ? [L(`롤링: 꺾기는 보통 오프셋과 똑같이 하고(두 꺾임은 한 평면), 설치할 때 완성된 관 전체를 수직에서 비킬 옆 방향으로 ${nf(roll2.rotate, 1)}° 기울여 놓습니다. 그러면 세로 ${fmt(dN)}, 옆 ${fmt(rN)} 만큼 동시에 비킵니다.`,
+                      `Rolling offset: bend it exactly like a normal offset (both bends in one plane), then install the finished piece with the offset tilted ${nf(roll2.rotate, 1)}° from vertical toward the side. That covers ${fmt(dN)} of rise and ${fmt(rN)} of roll at once.`)]
+                    : []),
                 ])}
                 <div className={s.btn_row}>
                   <button type="button" className={`${ui.button} ${ui.secondary}`} onClick={() => copy(
@@ -339,7 +345,7 @@ export default function ConduitBendClient({ seo }: { seo?: React.ReactNode }) {
                 {steps([
                   L(`관 끝에서 ①~④를 ${sd4.marks.map(m => fmtLong(m.at)).join(', ')} 에 표시합니다.`, `Mark ①–④ at ${sd4.marks.map(m => fmtLong(m.at)).join(', ')} from the end.`),
                   L(`①을 화살표에 맞추고 ${s4a}° 꺾고, 관을 180° 돌려 ②를 화살표에 맞춰 ${s4a}° — 첫 오프셋 완성.`, `Bend ① at the arrow to ${s4a}°, spin 180° and bend ② at the arrow to ${s4a}° — first offset done.`),
-                  L(`③은 벤더를 반대로 잡고(별표 쪽에서) ${s4a}°, 관을 180° 돌려 ④를 ${s4a}° 꺾어 내려옵니다.`, `Reverse the bender for ③ and bend ${s4a}°, spin 180° and bend ④ ${s4a}° to come back down.`),
+                  L(`③을 화살표에 맞추고 ${s4a}° 꺾은 뒤, 관을 180° 돌려 ④를 화살표에 맞춰 ${s4a}° 꺾어 내려옵니다(두 번째 오프셋). 관이 길어 다루기 힘들면 관을 뒤집어 반대쪽 끝에서 끼워도 됩니다.`, `Put ③ on the arrow and bend ${s4a}°, then spin 180° and bend ④ at the arrow to ${s4a}° to come back down (the second offset). If the stick is awkward, you can flip it end for end and work from the other end.`),
                   L('바닥에 놓고 네 꺾임이 한 평면에 있는지, 윗부분이 장애물 폭만큼 평평한지 확인합니다.', 'Lay it on the floor: all four bends in one plane, and the top flat for the width of the obstruction.'),
                 ])}
                 <div className={s.btn_row}>
@@ -378,7 +384,7 @@ export default function ConduitBendClient({ seo }: { seo?: React.ReactNode }) {
           <section className={`${ui.card} ${s.card}`} aria-live="polite">
             {!st.ok ? <div className={`${ui.notice} ${ui.amber}`}>{failText(st, 'stub')}</div> : (
               <>
-                {markCards([{ at: st.mark, deg: 90, align: 'arrow' }, ...(Number.isFinite(bbN) && bbN > 0 ? [{ at: bbN, deg: 90, align: 'star' as const }] : [])])}
+                {markCards([{ at: st.mark, deg: 90, align: 'arrow' }, ...(Number.isFinite(bbN) && bbN > 0 ? [{ at: bbN, deg: 90, align: 'star' as const, from: L('첫 90° 바깥면에서', 'from the back of the first 90°') }] : [])])}
                 {Number.isFinite(bbN) && bbN > 0 && (
                   <p className={ui.hint}>{L('② 백투백 표시는 관 끝이 아니라 첫 90°의 바깥면(세운 관의 뒤)에서 잽니다.', 'Measure the back-to-back mark ② from the back of the first 90°, not from the conduit end.')}</p>
                 )}
@@ -393,7 +399,7 @@ export default function ConduitBendClient({ seo }: { seo?: React.ReactNode }) {
                   L('관 끝이 벤더 고리 반대쪽(바깥)으로 가게 바닥에 놓고, 표시를 화살표에 맞춥니다.', 'With the conduit end pointing away from the hook, set the mark on the arrow.'),
                   L('발판을 힘껏 밟아 관이 수직이 될 때까지 꺾고, 수평계로 90°를 확인합니다.', 'Keep heavy foot pressure on the pedal and bend until the stub is plumb; check with a level.'),
                   ...(Number.isFinite(bbN) && bbN > 0
-                    ? [L(`백투백: 첫 90°의 바깥면에서 ${fmtLong(bbN)} 을 재어 표시하고, 표시를 별표(★)에 맞춰 반대쪽(관 끝 방향)으로 90° 꺾습니다.`, `Back-to-back: measure ${fmtLong(bbN)} from the back of the first 90°, put that mark on the star (★) and bend the second 90° the other way.`)]
+                    ? [L(`백투백: 첫 90°의 바깥면에서 ${fmtLong(bbN)} 을 재어 표시합니다. 벤더를 반대로 놓아(고리가 첫 90° 쪽) 표시를 별표(★)에 맞추고, 두 번째 관이 첫 번째와 같은 쪽으로 서도록(U자) 90° 꺾습니다.`, `Back-to-back: measure ${fmtLong(bbN)} from the back of the first 90° and mark it. Turn the bender around (hook facing the first stub), put the mark on the star (★) and bend so the second stub points the same way as the first (a U).`)]
                     : []),
                 ])}
                 <div className={s.btn_row}>

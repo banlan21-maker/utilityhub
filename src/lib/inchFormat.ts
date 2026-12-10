@@ -12,8 +12,9 @@ export function inchFrac(inches: number): string {
   return neg ? `−${body}` : body;
 }
 
-/** 인치 → 피트·인치 (12인치 미만이면 인치만): 50.375 → 4′ 2 3/8″ */
+/** 인치 → 피트·인치 (12인치 미만이면 인치만): 50.375 → 4′ 2 3/8″, −5 → −5″ */
 export function ftIn(inches: number): string {
+  if (inches < 0) return `−${ftIn(-inches)}`;
   const n16 = Math.round(inches * 16);
   const ft = Math.floor(n16 / 192);
   const restIn = (n16 - ft * 192) / 16;
@@ -26,14 +27,15 @@ export function ftIn(inches: number): string {
  * 읽을 수 없으면 NaN.
  */
 export function parseInches(raw: string): number {
-  const s = raw.trim().replace(/[″"]/g, '').replace(/[′’]/g, "'").replace(/\s+/g, ' ');
+  // 아이폰 "스마트 문장부호"는 ' " 를 ‘ ’ “ ” 로 바꿔 넣는다
+  const s = raw.trim().replace(/[″"“”]/g, '').replace(/[′‘’]/g, "'").replace(/\s+/g, ' ');
   if (!s) return NaN;
   let feet = 0;
   let rest = s;
   const q = s.indexOf("'");
   if (q >= 0) {
     feet = Number(s.slice(0, q).trim());
-    if (!Number.isFinite(feet)) return NaN;
+    if (!Number.isFinite(feet) || feet < 0) return NaN;
     rest = s.slice(q + 1).trim().replace(/^-\s*/, '');
     if (!rest) return feet * 12;
   }

@@ -35,7 +35,7 @@ export default function TrayReference({ locale }: { locale: string }) {
           : <>When you field-bend straight cable tray into a rise, drop or offset, the side that closes up gets a V-cut and the side that opens is slit straight and covered with a splice plate.
             The full V-cut width is <code>2 × reference size × tan(angle ÷ 2)</code> and the gap a slit opens to is <code>2 × reference size × sin(angle ÷ 2)</code>.
             For a vertical bend (rise or drop) the reference size is the side rail height; for a horizontal bend (offset) it is the tray width.
-            For example, a {ex.h} in side rail bent {ex.a}° needs a V-cut {cell(exV)} wide, and the slit at the other bend opens {cell(exS)}. The calculator above takes millimetres (1 in = 25.4 mm).</>}
+            For example, a {ex.h} in side rail bent {ex.a}° needs a V-cut {cell(exV)} wide, and the slit at the other bend opens {cell(exS)}. The calculator above works in inches and feet or in millimetres — pick the units at the top (1 in = 25.4 mm).</>}
       </p>
       <ul>
         {ko ? (

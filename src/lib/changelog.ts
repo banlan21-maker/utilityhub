@@ -13,6 +13,8 @@ export interface ChangeEntry {
 }
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-10', type: 'fix', href: '/utilities/utility/conduit-bend-calc', ko: '전선관 벤딩 계산기 — 롤링 오프셋·백투백·4점 새들 작업 순서 문장 정리, 휴대폰 따옴표(″) 입력 인식, 휴대폰 그림 높이 글자 잘림 수정', en: 'Conduit Bending Calculator — clearer rolling offset, back-to-back and 4-point saddle steps, smart-quote inch input, phone drawing label fix' },
+  { date: '2026-12-10', type: 'fix', href: '/utilities/utility/wire-size-calc', ko: '전선 굵기 계산기 — 트레이 회로 12개 이상 보정계수(0.72) 표시, 옥내 최소 굵기(2.5sq)보다 가는 1.5sq 차단기 값에 안내 표시', en: 'Wire Size Calculator — tray correction factors shown for 12+ circuits, note on 1.5 mm² below the indoor minimum' },
   { date: '2026-12-10', type: 'new', href: '/utilities/utility/conduit-bend-calc', ko: '전선관 벤딩 계산기 — 오프셋·롤링 오프셋·3점/4점 새들·90° 세우기 표시 위치, 줄어듦·공제값, 그림과 작업 순서', en: 'Conduit Bending Calculator — offset, rolling offset, 3- and 4-point saddle and 90° stub marks with shrink, take-up, drawings and steps' },
   { date: '2026-12-10', type: 'update', href: '/utilities/utility/cable-tray-calc', ko: '케이블 트레이 가공 계산기 — 인치·피트 입력 추가(미국 규격 폭 6~36인치·레일 3~7인치), 치수는 1/16인치 분수와 mm 함께 표시', en: 'Cable Tray Bend Calculator — enter rise, run and tray size in inches and feet; cuts shown to the nearest 1/16″ with mm alongside' },
   { date: '2026-12-10', type: 'update', href: '/utilities/utility/wire-size-calc', ko: '전선 굵기 계산기 — 1.5~300sq 허용전류표(HFIX·CV·비닐, 단상·3상, 공사방법별), 굵기별 최대 차단기, 온도·회로 수 보정계수', en: 'Wire Size Calculator — Korean KEC ampacity tables by mm² size, max breaker per size and correction factors (Korean page)' },
