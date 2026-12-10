@@ -15,6 +15,7 @@ import {
 import TrayWork3D from './TrayWork3D';
 import { BendDetail, SegmentOverview } from './FlatPattern';
 import s from './cable-tray-calc.module.css';
+import { MM_PER_IN, M_PER_FT, US_TRAY_WIDTHS_IN, US_TRAY_HEIGHTS_IN, cutText, longText, ftIn, inchFrac, type TrayUnits } from './trayUnits';
 import { ui } from '@/app/components/ui';
 
 const TRAY_WIDTHS = [100, 150, 200, 300, 400, 450, 600];
@@ -24,6 +25,11 @@ const PRESET_ANGLES = [30, 45, 60] as const;
 const MAX_SUPPORTS_SHOWN = 12;
 /** 이보다 크면 mm 를 m 칸에 넣었을 가능성이 높다 (m) */
 const UNIT_CHECK_M = 20;
+/** 인치 입력에서 이보다 크면(20피트) 피트를 인치 칸에 넣었는지 확인을 권한다 */
+const UNIT_CHECK_IN = 240;
+const M_PER_IN = MM_PER_IN / 1000;
+/** 인치 규격 → mm (선택 상자 값이 정확히 같도록 소수 셋째 자리까지) */
+const inToMm = (i: number) => Math.round(i * MM_PER_IN * 1000) / 1000;
 /** 꺾임 사이가 이보다 짧으면 연결판 자리 확인을 권한다 (mm) */
 const SHORT_SEGMENT_MM = 300;
 
@@ -97,43 +103,85 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
   const isKo = locale === 'ko';
 
   const [routeKey, setRouteKey] = useState<'up' | 'down' | 'offset' | null>(null);
-  const [trayWidth, setTrayWidth] = useState(200);
-  const [trayHeight, setTrayHeight] = useState(100);
+  // 영문판은 미국 현장 단위(인치·피트)가 기본. 계산은 늘 mm·m
+  const [units, setUnits] = useState<TrayUnits>(isKo ? 'metric' : 'imperial');
+  const imp = units === 'imperial';
+  const [trayWidth, setTrayWidth] = useState(isKo ? 200 : inToMm(12));
+  const [trayHeight, setTrayHeight] = useState(isKo ? 100 : inToMm(4));
   const [inputMode, setInputMode] = useState<'preset' | 'manual'>('preset');
   const [presetAngle, setPresetAngle] = useState<number | null>(null);
   const [riseText, setRiseText] = useState('');
   const [runText, setRunText] = useState('');
   const [activeBend, setActiveBend] = useState<0 | 1>(0);
-  const [maxSpanText, setMaxSpanText] = useState('1.5');
+  const [maxSpanText, setMaxSpanText] = useState(isKo ? '1.5' : '5');
   const [copyMsg, setCopyMsg] = useState('');
 
   const route = routeKey ? ROUTES[routeKey] : null;
   const direction = route?.direction ?? 'vertical';
-  const rise = parseFloat(riseText) || 0;
+  // 입력칸 숫자(미터 또는 인치) → 계산용 미터
+  const riseIn = parseFloat(riseText) || 0;
+  const runIn = parseFloat(runText) || 0;
+  const toM = (v: number) => (imp ? v * M_PER_IN : v);
+  const rise = toM(riseIn);
   const run = inputMode === 'preset'
     ? (presetAngle ? rise / Math.tan((presetAngle * Math.PI) / 180) : 0)
-    : parseFloat(runText) || 0;
+    : toM(runIn);
   const inputReady = inputMode === 'preset' ? presetAngle !== null && rise > 0 : rise > 0 && runText.trim() !== '';
 
   const seg = route && inputReady
     ? calcSegment({ direction, route: route.route, widthMm: trayWidth, heightMm: trayHeight, riseM: rise, runM: run })
     : null;
   const elbow = seg ? nearestElbow(seg.angleDeg, rise) : null;
-  const maxSpan = parseFloat(maxSpanText) || 0;
+  const maxSpan = (parseFloat(maxSpanText) || 0) * (imp ? M_PER_FT : 1);
   const supports = seg && !seg.isVerticalRiser ? supportPositions(seg.slopeLengthM, maxSpan) : [];
   const bend = seg?.bends[direction === 'horizontal' ? 0 : activeBend];
   const names = routeKey ? BEND_NAMES[routeKey][isKo ? 'ko' : 'en'] : (['', ''] as [string, string]);
 
-  const riseLabel = direction === 'vertical' ? (isKo ? '높이차 H (m)' : 'Rise H (m)') : (isKo ? '옆 이동 거리 D (m)' : 'Offset D (m)');
-  const runLabel = isKo ? '진행 거리 L (m)' : 'Run L (m)';
+  const lu = imp ? 'in' : 'm';
+  const riseLabel = direction === 'vertical' ? (isKo ? `높이차 H (${lu})` : `Rise H (${lu})`) : (isKo ? `옆 이동 거리 D (${lu})` : `Offset D (${lu})`);
+  const runLabel = isKo ? `진행 거리 L (${lu})` : `Run L (${lu})`;
+
+  // 화면 표시: 미터법은 기존 그대로, 인치는 1/16 분수·피트-인치
+  const lenM = (m: number, d = 3) => (imp ? ftIn(m / M_PER_IN) : `${m.toFixed(d)}${isKo ? 'm' : ' m'}`);
+  const cut = (mm: number) => cutText(mm, units);
+  /** 치수 카드: 큰 숫자 + 작은 단위 (인치면 분수와 mm 병기) */
+  const cutNum = (mm: number) => (imp ? inchFrac(mm / MM_PER_IN) : mm.toFixed(1));
+  const cutUnit = (mm: number) => (imp ? `${mm.toFixed(1)} mm` : 'mm');
+  const long = (mm: number) => longText(mm, units);
+  const nearJoint = imp ? '2 ft (600 mm)' : `${SUPPORT_NEAR_JOINT_M * 1000}${isKo ? 'mm' : ' mm'}`;
+
+  /** 단위 바꾸기: 입력값을 같은 길이로 옮기고, 규격은 가까운 것으로 */
+  const switchUnits = (u: TrayUnits) => {
+    if (u === units) return;
+    const toImp = u === 'imperial';
+    const conv = (t: string, d: number) => {
+      const v = parseFloat(t);
+      if (t.trim() === '' || Number.isNaN(v)) return t;
+      const out = toImp ? v / M_PER_IN : v * M_PER_IN;
+      return String(Math.round(out * 10 ** d) / 10 ** d);
+    };
+    setRiseText(t => conv(t, toImp ? 2 : 3));
+    setRunText(t => conv(t, toImp ? 2 : 3));
+    setMaxSpanText(t => {
+      const v = parseFloat(t);
+      if (Number.isNaN(v)) return t;
+      return String(Math.round((toImp ? v / M_PER_FT : v * M_PER_FT) * 10) / 10);
+    });
+    const nearest = (mm: number, list: number[]) => list.reduce((a, b) => (Math.abs(b - mm) < Math.abs(a - mm) ? b : a));
+    setTrayWidth(w => nearest(w, toImp ? US_TRAY_WIDTHS_IN.map(inToMm) : TRAY_WIDTHS));
+    setTrayHeight(h => nearest(h, toImp ? US_TRAY_HEIGHTS_IN.map(inToMm) : TRAY_HEIGHTS));
+    setUnits(u);
+  };
+  const widthOptions = imp ? US_TRAY_WIDTHS_IN.map(i => ({ v: inToMm(i), t: `${i} in` })) : TRAY_WIDTHS.map(w => ({ v: w, t: `${w}mm` }));
+  const heightOptions = imp ? US_TRAY_HEIGHTS_IN.map(i => ({ v: inToMm(i), t: `${i} in` })) : TRAY_HEIGHTS.map(h => ({ v: h, t: `${h}mm` }));
 
   const fillExample = () => {
     setRouteKey('down');
-    setTrayWidth(300);
-    setTrayHeight(100);
+    setTrayWidth(imp ? inToMm(12) : 300);
+    setTrayHeight(imp ? inToMm(4) : 100);
     setInputMode('preset');
     setPresetAngle(30);
-    setRiseText('0.25');
+    setRiseText(imp ? '10' : '0.25');
   };
 
   const routeName = (k: 'up' | 'down' | 'offset') => ({
@@ -148,16 +196,16 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
     if (!seg || !routeKey) return;
     const lines = [
       `[${isKo ? '케이블 트레이 경사·오프셋 가공' : 'Cable Tray Bend Fabrication'}]`,
-      `${isKo ? '구간' : 'Segment'}: ${routeName(routeKey)} · ${isKo ? '폭' : 'W'} ${trayWidth}mm · ${isKo ? '레일' : 'Rail'} ${trayHeight}mm`,
-      `${isKo ? '각도' : 'Angle'}: ${seg.angleDeg.toFixed(1)}° · ${isKo ? '사선 길이' : 'Slope'}: ${seg.slopeLengthM.toFixed(3)}m`,
+      `${isKo ? '구간' : 'Segment'}: ${routeName(routeKey)} · ${isKo ? '폭' : 'W'} ${cut(trayWidth)} · ${isKo ? '레일' : 'Rail'} ${cut(trayHeight)}`,
+      `${isKo ? '각도' : 'Angle'}: ${seg.angleDeg.toFixed(1)}° · ${isKo ? '사선 길이' : 'Slope'}: ${lenM(seg.slopeLengthM)}`,
       ...(seg.isVerticalRiser ? [] : [
         ...seg.bends.map((b, i) => (b.kind === 'vcut'
-          ? `${names[i]}: ${cutName(b.kind)} · ${isKo ? '한쪽' : 'half'} ${b.halfMm.toFixed(1)}mm / ${isKo ? '전체' : 'full'} ${b.fullMm.toFixed(1)}mm / ${isKo ? '깊이' : 'depth'} ${b.depthMm}mm`
-          : `${names[i]}: ${cutName(b.kind)} · ${isKo ? '접은 뒤 틈' : 'gap after bending'} ${b.fullMm.toFixed(1)}mm / ${isKo ? '깊이' : 'depth'} ${b.depthMm}mm`)),
-        `${isKo ? '마킹 간격 A' : 'Marking A'}: ${Math.round(seg.markingAmm)}mm`,
-        `${isKo ? '지지점(시작 꺾임부터)' : 'Supports (from the start bend)'}: ${supports.slice(0, MAX_SUPPORTS_SHOWN).map(x => `${x.toFixed(2)}m`).join(', ')}${supports.length > MAX_SUPPORTS_SHOWN ? (isKo ? ` … 외 ${supports.length - MAX_SUPPORTS_SHOWN}곳` : ` … +${supports.length - MAX_SUPPORTS_SHOWN} more`) : ''}`,
+          ? `${names[i]}: ${cutName(b.kind)} · ${isKo ? '한쪽' : 'half'} ${cut(b.halfMm)} / ${isKo ? '전체' : 'full'} ${cut(b.fullMm)} / ${isKo ? '깊이' : 'depth'} ${cut(b.depthMm)}`
+          : `${names[i]}: ${cutName(b.kind)} · ${isKo ? '접은 뒤 틈' : 'gap after bending'} ${cut(b.fullMm)} / ${isKo ? '깊이' : 'depth'} ${cut(b.depthMm)}`)),
+        `${isKo ? '마킹 간격 A' : 'Marking A'}: ${long(seg.markingAmm)}`,
+        `${isKo ? '지지점(시작 꺾임부터)' : 'Supports (from the start bend)'}: ${supports.slice(0, MAX_SUPPORTS_SHOWN).map(x => lenM(x, 2)).join(', ')}${supports.length > MAX_SUPPORTS_SHOWN ? (isKo ? ` … 외 ${supports.length - MAX_SUPPORTS_SHOWN}곳` : ` … +${supports.length - MAX_SUPPORTS_SHOWN} more`) : ''}`,
       ]),
-      elbow ? `${isKo ? '기성 엘보' : 'Factory elbow'}: ${elbow.elbowDeg}° ${elbow.elbowDeg < 90 ? `(L ${elbow.runForRiseM.toFixed(2)}m)` : ''}` : '',
+      elbow ? `${isKo ? '기성 엘보' : 'Factory elbow'}: ${elbow.elbowDeg}° ${elbow.elbowDeg < 90 ? `(L ${lenM(elbow.runForRiseM, 2)})` : ''}` : '',
       `theutilhub.com/${locale}/utilities/utility/cable-tray-calc`,
     ].filter(Boolean);
     try {
@@ -200,20 +248,29 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
           ))}
         </div>
         <button type="button" className={`${ui.button} ${ui.secondary} ${ui.sm} ${s.example_btn}`} onClick={fillExample}>
-          {isKo ? '예시 채우기: 천장 랙에서 0.25m 내려가는 30° 구간' : 'Example: 30° drop of 0.25 m from a ceiling rack'}
+          {imp
+            ? (isKo ? '예시 채우기: 천장 랙에서 10인치 내려가는 30° 구간' : 'Example: 30° drop of 10 in from a ceiling rack')
+            : (isKo ? '예시 채우기: 천장 랙에서 0.25m 내려가는 30° 구간' : 'Example: 30° drop of 0.25 m from a ceiling rack')}
         </button>
 
+        <div className={ui.chips} role="group" aria-label={isKo ? '단위' : 'Units'}>
+          {(['metric', 'imperial'] as const).map(u => (
+            <button key={u} type="button" aria-pressed={units === u} className={`${ui.chip} ${units === u ? ui.chipActive : ''}`} onClick={() => switchUnits(u)}>
+              {u === 'metric' ? (isKo ? 'mm · m' : 'Metric (mm · m)') : (isKo ? '인치 · 피트' : 'Inches & feet')}
+            </button>
+          ))}
+        </div>
         <div className={s.spec_grid}>
           <div className={ui.field}>
-            <label className={ui.label} htmlFor="ct-width">{isKo ? '트레이 폭 (mm)' : 'Tray width (mm)'}</label>
+            <label className={ui.label} htmlFor="ct-width">{isKo ? `트레이 폭 (${imp ? 'in' : 'mm'})` : `Tray width (${imp ? 'in' : 'mm'})`}</label>
             <select id="ct-width" className={ui.input} value={trayWidth} onChange={e => setTrayWidth(Number(e.target.value))}>
-              {TRAY_WIDTHS.map(w => <option key={w} value={w}>{w}mm</option>)}
+              {widthOptions.map(o => <option key={o.v} value={o.v}>{o.t}</option>)}
             </select>
           </div>
           <div className={ui.field}>
-            <label className={ui.label} htmlFor="ct-height">{isKo ? '측면 레일 높이 (mm)' : 'Side rail height (mm)'}</label>
+            <label className={ui.label} htmlFor="ct-height">{isKo ? `측면 레일 높이 (${imp ? 'in' : 'mm'})` : `Side rail height (${imp ? 'in' : 'mm'})`}</label>
             <select id="ct-height" className={ui.input} value={trayHeight} onChange={e => setTrayHeight(Number(e.target.value))}>
-              {TRAY_HEIGHTS.map(h => <option key={h} value={h}>{h}mm</option>)}
+              {heightOptions.map(o => <option key={o.v} value={o.v}>{o.t}</option>)}
             </select>
             <p className={ui.hint}>{isKo ? '바닥에서 레일 윗면까지' : 'From bottom to top of rail'}</p>
           </div>
@@ -254,24 +311,32 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
             <div className={ui.field}>
               <label className={ui.label} htmlFor="ct-rise">{riseLabel}</label>
               <input id="ct-rise" className={`${ui.input} ${ui.inputLg}`} type="number" inputMode="decimal" step="0.01" min="0"
-                placeholder={isKo ? '예: 0.25' : 'e.g. 0.25'} value={riseText} onChange={e => setRiseText(e.target.value)} />
+                placeholder={imp ? (isKo ? '예: 10' : 'e.g. 10') : (isKo ? '예: 0.25' : 'e.g. 0.25')} value={riseText} onChange={e => setRiseText(e.target.value)} />
+              {imp && <p className={ui.hint}>{isKo ? '인치로 입력 — 2피트 = 24' : 'Inches — 2 ft = 24, 1/2 = 0.5'}</p>}
             </div>
             {inputMode === 'manual' && (
               <div className={ui.field}>
                 <label className={ui.label} htmlFor="ct-run">{runLabel}</label>
                 <input id="ct-run" className={`${ui.input} ${ui.inputLg}`} type="number" inputMode="decimal" step="0.01" min="0"
-                  placeholder={isKo ? '예: 0.43' : 'e.g. 0.43'} value={runText} onChange={e => setRunText(e.target.value)} />
+                  placeholder={imp ? (isKo ? '예: 17.3' : 'e.g. 17.3') : (isKo ? '예: 0.43' : 'e.g. 0.43')} value={runText} onChange={e => setRunText(e.target.value)} />
                 {direction === 'vertical' && (
                   <p className={ui.hint}>{isKo ? '수직으로 올라가면 0 입력' : 'Enter 0 for a vertical riser'}</p>
                 )}
               </div>
             )}
           </div>
-          {(rise >= UNIT_CHECK_M || (inputMode === 'manual' && run >= UNIT_CHECK_M * 2.5)) && (
+          {!imp && (rise >= UNIT_CHECK_M || (inputMode === 'manual' && run >= UNIT_CHECK_M * 2.5)) && (
             <div className={`${ui.notice} ${ui.amber}`}>
               {isKo
                 ? `입력 단위는 미터(m)입니다. 지금 값은 ${rise >= UNIT_CHECK_M ? `${rise}m` : `${run}m`}로 계산됩니다. 250mm라면 0.25를 넣으세요.`
                 : `Inputs are in metres. This is being read as ${rise >= UNIT_CHECK_M ? `${rise} m` : `${run} m`}. For 250 mm enter 0.25.`}
+            </div>
+          )}
+          {imp && (riseIn >= UNIT_CHECK_IN || (inputMode === 'manual' && runIn >= UNIT_CHECK_IN * 2.5)) && (
+            <div className={`${ui.notice} ${ui.amber}`}>
+              {isKo
+                ? `입력 단위는 인치입니다. 지금 값은 ${riseIn >= UNIT_CHECK_IN ? ftIn(riseIn) : ftIn(runIn)}로 계산됩니다. 2피트라면 24를 넣으세요.`
+                : `Inputs are in inches. This is being read as ${riseIn >= UNIT_CHECK_IN ? ftIn(riseIn) : ftIn(runIn)}. For 2 ft enter 24.`}
             </div>
           )}
           {inputMode === 'manual' && direction === 'horizontal' && runText.trim() !== '' && run <= 0 && (
@@ -292,15 +357,15 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
               <div className={s.result_label}>{isKo ? '꺾임 각도' : 'Bend angle'}</div>
             </div>
             <div className={`${ui.result} ${s.result_big}`}>
-              <span className={s.result_num}>{seg.slopeLengthM.toFixed(3)}</span><span className={s.result_unit}>m</span>
+              <span className={s.result_num}>{imp ? ftIn(seg.slopeLengthM / M_PER_IN) : seg.slopeLengthM.toFixed(3)}</span>{!imp && <span className={s.result_unit}>m</span>}
               <div className={s.result_label}>{isKo ? '사선 길이 (시작 → 끝 꺾임)' : 'Slope length (start → end bend)'}</div>
             </div>
           </div>
           <div className={s.result_sub_grid}>
-            <div className={s.result_sub}><span>{isKo ? '진행 거리 L' : 'Run L'}</span><strong>{run.toFixed(3)}m</strong></div>
-            <div className={s.result_sub}><span>{direction === 'vertical' ? (isKo ? '높이차 H' : 'Rise H') : (isKo ? '옆 이동 D' : 'Offset D')}</span><strong>{rise.toFixed(3)}m</strong></div>
-            <div className={s.result_sub}><span>{isKo ? '사선 구간 자재 +5%' : 'Slope stock +5%'}</span><strong>{((seg.markingAmm / 1000) * 1.05).toFixed(2)}m</strong></div>
-            <div className={s.result_sub}><span>{isKo ? '사선 구간 자재 +10%' : 'Slope stock +10%'}</span><strong>{((seg.markingAmm / 1000) * 1.1).toFixed(2)}m</strong></div>
+            <div className={s.result_sub}><span>{isKo ? '진행 거리 L' : 'Run L'}</span><strong>{lenM(run)}</strong></div>
+            <div className={s.result_sub}><span>{direction === 'vertical' ? (isKo ? '높이차 H' : 'Rise H') : (isKo ? '옆 이동 D' : 'Offset D')}</span><strong>{lenM(rise)}</strong></div>
+            <div className={s.result_sub}><span>{isKo ? '사선 구간 자재 +5%' : 'Slope stock +5%'}</span><strong>{lenM((seg.markingAmm / 1000) * 1.05, 2)}</strong></div>
+            <div className={s.result_sub}><span>{isKo ? '사선 구간 자재 +10%' : 'Slope stock +10%'}</span><strong>{lenM((seg.markingAmm / 1000) * 1.1, 2)}</strong></div>
           </div>
 
           <div className={s.method_grid}>
@@ -326,8 +391,8 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
               {elbow.elbowDeg < 90 && Math.abs(elbow.elbowDeg - seg.angleDeg) > 0.5 && (
                 <span>
                   {isKo
-                    ? `같은 ${direction === 'vertical' ? '높이차' : '옆 이동'} ${rise.toFixed(2)}m를 ${elbow.elbowDeg}°로 맞추려면 진행 거리 L을 약 ${elbow.runForRiseM.toFixed(2)}m로 잡으세요.`
-                    : `To keep ${rise.toFixed(2)} m at ${elbow.elbowDeg}°, set run L to about ${elbow.runForRiseM.toFixed(2)} m.`}
+                    ? `같은 ${direction === 'vertical' ? '높이차' : '옆 이동'} ${lenM(rise, 2)}를 ${elbow.elbowDeg}°로 맞추려면 진행 거리 L을 약 ${lenM(elbow.runForRiseM, 2)}로 잡으세요.`
+                    : `To keep ${lenM(rise, 2)} at ${elbow.elbowDeg}°, set run L to about ${lenM(elbow.runForRiseM, 2)}.`}
                 </span>
               )}
               <span className={ui.hint}>{isKo ? '엘보는 곡률 반경이 있어 시작·끝 위치가 달라집니다. 제조사 카탈로그 치수를 확인하세요.' : 'Elbows have a radius, so start/end points shift. Check the manufacturer catalog.'}</span>
@@ -343,8 +408,8 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
           <h2 className={`${ui.cardTitle} ${s.step_title}`}>{isKo ? '이 치수로는 가공할 수 없습니다' : 'This cannot be fabricated'}</h2>
           <div className={`${ui.notice} ${ui.red}`}>
             {isKo
-              ? `꺾임 두 곳이 너무 가깝습니다. V-컷이 중심선에서 한쪽으로 ${seg.minMarkingMm.toFixed(1)}mm 들어가는데, 두 꺾임 사이는 ${Math.round(seg.markingAmm)}mm뿐이라 맞은편 꺾임을 넘어갑니다. 레일 ${trayHeight}mm를 ${seg.angleDeg.toFixed(1)}°로 꺾으려면 높이차가 ${(seg.minRiseM * 1000).toFixed(0)}mm보다 커야 합니다. 높이차를 키우거나 각도를 줄이세요.`
-              : `The two bends are too close. The V-cut reaches ${seg.minMarkingMm.toFixed(1)} mm from its centerline, but the bends are only ${Math.round(seg.markingAmm)} mm apart, so it would run past the other bend. A ${trayHeight} mm rail bent ${seg.angleDeg.toFixed(1)}° needs a rise of more than ${(seg.minRiseM * 1000).toFixed(0)} mm. Increase the rise or use a smaller angle.`}
+              ? `꺾임 두 곳이 너무 가깝습니다. V-컷이 중심선에서 한쪽으로 ${cut(seg.minMarkingMm)} 들어가는데, 두 꺾임 사이는 ${long(seg.markingAmm)}뿐이라 맞은편 꺾임을 넘어갑니다. 레일 ${cut(trayHeight)}를 ${seg.angleDeg.toFixed(1)}°로 꺾으려면 높이차가 ${long(seg.minRiseM * 1000)}보다 커야 합니다. 높이차를 키우거나 각도를 줄이세요.`
+              : `The two bends are too close. The V-cut reaches ${cut(seg.minMarkingMm)} from its centerline, but the bends are only ${long(seg.markingAmm)} apart, so it would run past the other bend. A ${cut(trayHeight)} rail bent ${seg.angleDeg.toFixed(1)}° needs a rise of more than ${long(seg.minRiseM * 1000)}. Increase the rise or use a smaller angle.`}
           </div>
         </section>
       )}
@@ -355,8 +420,8 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
           {seg.markingAmm < SHORT_SEGMENT_MM && (
             <div className={`${ui.notice} ${ui.amber}`}>
               {isKo
-                ? `두 꺾임 사이가 ${Math.round(seg.markingAmm)}mm로 짧습니다. 꺾임마다 대는 연결판 두 장이 서로 닿지 않는지 연결판 길이를 먼저 확인하세요.`
-                : `The bends are only ${Math.round(seg.markingAmm)} mm apart. Check that the splice plates at the two bends do not run into each other.`}
+                ? `두 꺾임 사이가 ${long(seg.markingAmm)}로 짧습니다. 꺾임마다 대는 연결판 두 장이 서로 닿지 않는지 연결판 길이를 먼저 확인하세요.`
+                : `The bends are only ${long(seg.markingAmm)} apart. Check that the splice plates at the two bends do not run into each other.`}
             </div>
           )}
           <p className={s.step_hint}>
@@ -366,14 +431,14 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
           </p>
 
           <TrayWork3D key={routeKey} route={route!.route} angleDeg={seg.angleDeg} W={trayWidth} H={trayHeight}
-            A={seg.markingAmm} riseM={rise} names={names} isKo={isKo} />
+            A={seg.markingAmm} riseM={rise} names={names} isKo={isKo} units={units} />
 
           <h3 className={s.sub_title}>{isKo ? '자재에 표시할 위치' : 'Where to mark the tray'}</h3>
-          <SegmentOverview bends={seg.bends} names={names} angleDeg={seg.angleDeg} markingAmm={seg.markingAmm} direction={direction} isKo={isKo} />
+          <SegmentOverview bends={seg.bends} names={names} angleDeg={seg.angleDeg} markingAmm={seg.markingAmm} direction={direction} isKo={isKo} units={units} />
           <p className={s.step_hint}>
             {direction === 'vertical'
-              ? (isKo ? `마킹 간격 A = 두 꺾임 중심선 사이를 바닥판을 따라 잰 거리 (${Math.round(seg.markingAmm)}mm).` : `Marking A = distance between the two bend centerlines along the bottom (${Math.round(seg.markingAmm)} mm).`)
-              : (isKo ? `마킹 간격 A = 평평한 자재에서 두 V-컷 중심선 사이 거리 (${Math.round(seg.markingAmm)}mm). 중심선 사선 길이에 V-컷으로 줄어드는 몫을 더한 값입니다.` : `Marking A = distance between the two V-cut centerlines on the flat tray (${Math.round(seg.markingAmm)} mm), including the length lost to the V-cuts.`)}
+              ? (isKo ? `마킹 간격 A = 두 꺾임 중심선 사이를 바닥판을 따라 잰 거리 (${long(seg.markingAmm)}).` : `Marking A = distance between the two bend centerlines along the bottom (${long(seg.markingAmm)}).`)
+              : (isKo ? `마킹 간격 A = 평평한 자재에서 두 V-컷 중심선 사이 거리 (${long(seg.markingAmm)}). 중심선 사선 길이에 V-컷으로 줄어드는 몫을 더한 값입니다.` : `Marking A = distance between the two V-cut centerlines on the flat tray (${long(seg.markingAmm)}), including the length lost to the V-cuts.`)}
           </p>
 
           <h3 className={s.sub_title}>{isKo ? '자르는 치수' : 'Cut dimensions'}</h3>
@@ -398,13 +463,13 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
             {bend.kind === 'vcut' ? (
               <>
                 <div className={s.cut_card}>
-                  <div className={`${s.cut_num} ${s.cut_num_key}`}>{bend.halfMm.toFixed(1)}</div>
-                  <div className={s.cut_unit}>mm</div>
+                  <div className={`${s.cut_num} ${s.cut_num_key}`}>{cutNum(bend.halfMm)}</div>
+                  <div className={s.cut_unit}>{cutUnit(bend.halfMm)}</div>
                   <div className={s.cut_label}>{isKo ? '중심선에서 한쪽' : 'Each side of center'}</div>
                 </div>
                 <div className={s.cut_card}>
-                  <div className={s.cut_num}>{bend.fullMm.toFixed(1)}</div>
-                  <div className={s.cut_unit}>mm</div>
+                  <div className={s.cut_num}>{cutNum(bend.fullMm)}</div>
+                  <div className={s.cut_unit}>{cutUnit(bend.fullMm)}</div>
                   <div className={s.cut_label}>{isKo ? 'V-컷 전체 폭' : 'Full V width'}</div>
                 </div>
               </>
@@ -412,19 +477,19 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
               <>
                 <div className={s.cut_card}>
                   <div className={`${s.cut_num} ${s.cut_num_slit}`}>0</div>
-                  <div className={s.cut_unit}>mm</div>
+                  <div className={s.cut_unit}>{imp ? 'in' : 'mm'}</div>
                   <div className={s.cut_label}>{isKo ? '잘라 내는 폭 (한 줄로 자름)' : 'Width removed (one straight cut)'}</div>
                 </div>
                 <div className={s.cut_card}>
-                  <div className={s.cut_num}>{bend.fullMm.toFixed(1)}</div>
-                  <div className={s.cut_unit}>mm</div>
+                  <div className={s.cut_num}>{cutNum(bend.fullMm)}</div>
+                  <div className={s.cut_unit}>{cutUnit(bend.fullMm)}</div>
                   <div className={s.cut_label}>{isKo ? '접은 뒤 벌어지는 틈 (윗면)' : 'Gap at the top after bending'}</div>
                 </div>
               </>
             )}
             <div className={s.cut_card}>
-              <div className={s.cut_num}>{bend.depthMm}</div>
-              <div className={s.cut_unit}>mm</div>
+              <div className={s.cut_num}>{imp ? inchFrac(bend.depthMm / MM_PER_IN) : bend.depthMm}</div>
+              <div className={s.cut_unit}>{imp ? `${Math.round(bend.depthMm)} mm` : 'mm'}</div>
               <div className={s.cut_label}>
                 {direction === 'vertical'
                   ? (isKo ? '절단 깊이 (레일 높이)' : 'Cut depth (rail height)')
@@ -433,7 +498,7 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
             </div>
           </div>
 
-          <BendDetail bend={bend} name={direction === 'vertical' ? names[activeBend] : `${names[0]} · ${names[1]}`} direction={direction} isKo={isKo} />
+          <BendDetail bend={bend} name={direction === 'vertical' ? names[activeBend] : `${names[0]} · ${names[1]}`} direction={direction} isKo={isKo} units={units} />
 
           <div className={`${ui.notice} ${ui.blue}`}>
             {isKo
@@ -459,29 +524,31 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
             <div className={`${ui.notice} ${ui.blue}`}>
               {isKo
                 ? '수직 엘보는 위쪽 엘보는 양 끝을, 아래쪽 엘보는 엘보 윗부분과 아래 끝에서 600mm 이내를 지지합니다. 긴 수직 구간은 제조사 허용 간격에 따라 벽면 브래킷으로 고정하세요.'
-                : 'Support top vertical elbows at each end; support bottom elbows at the top of the elbow and within 600 mm of the lower end. Fix long risers to the wall per the manufacturer span.'}
+                : `Support top vertical elbows at each end; support bottom elbows at the top of the elbow and within ${imp ? '2 ft (600 mm)' : '600 mm'} of the lower end. Fix long risers to the wall per the manufacturer span.`}
             </div>
           ) : (
             <>
               <div className={s.spec_grid}>
                 <div className={ui.field}>
-                  <label className={ui.label} htmlFor="ct-span">{isKo ? '최대 지지 간격 (m)' : 'Max support span (m)'}</label>
+                  <label className={ui.label} htmlFor="ct-span">{isKo ? `최대 지지 간격 (${imp ? 'ft' : 'm'})` : `Max support span (${imp ? 'ft' : 'm'})`}</label>
                   <input id="ct-span" className={`${ui.input} ${ui.inputLg}`} type="number" inputMode="decimal" step="0.1" min="0.3"
                     value={maxSpanText} onChange={e => setMaxSpanText(e.target.value)} />
-                  <p className={ui.hint}>{isKo ? '설계도서·제조사 허용 간격을 입력하세요. 기본 1.5m는 국내 실무 관례값입니다.' : 'Use the design or manufacturer span. 1.5 m is a common default.'}</p>
+                  <p className={ui.hint}>{imp
+                    ? (isKo ? '설계도서·제조사 허용 간격을 피트로 입력하세요. 기본 5피트(약 1.5m).' : 'Use the design or manufacturer span. 5 ft (about 1.5 m) is a common default.')
+                    : (isKo ? '설계도서·제조사 허용 간격을 입력하세요. 기본 1.5m는 국내 실무 관례값입니다.' : 'Use the design or manufacturer span. 1.5 m is a common default.')}</p>
                 </div>
               </div>
               <p className={s.step_hint}>{isKo ? '사선 구간 지지점 (시작 꺾임에서 잰 거리):' : 'Supports on the slope (measured from the start bend):'}</p>
               <ul className={s.support_list}>
-                {supports.slice(0, MAX_SUPPORTS_SHOWN).map((x, i) => <li key={i}>{x.toFixed(2)} m</li>)}
+                {supports.slice(0, MAX_SUPPORTS_SHOWN).map((x, i) => <li key={i}>{imp ? lenM(x) : `${x.toFixed(2)} m`}</li>)}
                 {supports.length > MAX_SUPPORTS_SHOWN && (
                   <li>{isKo ? `… 같은 간격으로 ${supports.length - MAX_SUPPORTS_SHOWN}곳 더 (모두 ${supports.length}곳)` : `… ${supports.length - MAX_SUPPORTS_SHOWN} more at the same spacing (${supports.length} in all)`}</li>
                 )}
               </ul>
               <p className={s.step_hint}>
                 {isKo
-                  ? `꺾임부(연결판) 양쪽 ${SUPPORT_NEAR_JOINT_M * 1000}mm 이내에 지지점을 둡니다. 시작 꺾임 앞쪽, 끝 꺾임 뒤쪽 직선 구간에도 각각 ${SUPPORT_NEAR_JOINT_M * 1000}mm 이내에 하나씩 추가하세요.`
-                  : `Place a support within ${SUPPORT_NEAR_JOINT_M * 1000} mm of each side of every bend joint, including the straight runs before the start bend and after the end bend.`}
+                  ? `꺾임부(연결판) 양쪽 ${nearJoint} 이내에 지지점을 둡니다. 시작 꺾임 앞쪽, 끝 꺾임 뒤쪽 직선 구간에도 각각 ${nearJoint} 이내에 하나씩 추가하세요.`
+                  : `Place a support within ${nearJoint} of each side of every bend joint, including the straight runs before the start bend and after the end bend.`}
               </p>
             </>
           )}

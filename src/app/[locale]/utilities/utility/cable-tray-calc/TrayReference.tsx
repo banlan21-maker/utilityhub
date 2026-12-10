@@ -4,21 +4,11 @@
 // 한국어판은 mm 로 보여 준다.
 import { vcutWidth, slitGap, FIELD_BEND_MAX_DEG, SUPPORT_NEAR_JOINT_M } from '@/lib/cableTray';
 import r from '@/app/components/ToolReference.module.css';
+import { inchFrac as frac16, MM_PER_IN } from './trayUnits';
 
 const ANGLES = [15, 22.5, 30, 45, 60, 90];
 const OFFSET_ANGLES = [15, 22.5, 30, 45, 60];
-const MM_PER_IN = 25.4;
 const rad = (d: number) => (d * Math.PI) / 180;
-
-/** 인치 → "1 1/16" (가장 가까운 1/16) */
-function frac16(inches: number): string {
-  const n = Math.round(inches * 16);
-  const whole = Math.floor(n / 16);
-  let num = n % 16, den = 16;
-  while (num && num % 2 === 0) { num /= 2; den /= 2; }
-  if (!num) return `${whole}″`;
-  return whole ? `${whole} ${num}/${den}″` : `${num}/${den}″`;
-}
 
 export default function TrayReference({ locale }: { locale: string }) {
   const ko = locale === 'ko';

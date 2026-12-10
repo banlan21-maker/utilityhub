@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react';
 import type { RouteKind } from '@/lib/cableTray';
+import { cutText, longText, ftIn, type TrayUnits } from './trayUnits';
 import s from './cable-tray-calc.module.css';
 
 /**
@@ -42,9 +43,15 @@ export interface WorkModel {
   /** [시작 꺾임 이름, 끝 꺾임 이름] */
   names: [string, string];
   isKo: boolean;
+  /** 화면 단위 (계산·좌표는 늘 mm) */
+  units: TrayUnits;
 }
 
 const f1 = (n: number) => (Math.round(n * 10) / 10).toLocaleString();
+/** 짧은 치수·긴 치수·높이차 글자 (단위에 맞춰) */
+const C = (mm: number, m: WorkModel) => cutText(mm, m.units);
+const Lg = (mm: number, m: WorkModel) => longText(mm, m.units);
+const riseText = (m: WorkModel) => (m.units === 'metric' ? (m.isKo ? `${m.riseM}m` : `${m.riseM} m`) : ftIn(m.riseM / 0.0254));
 const f0 = (n: number) => Math.round(n).toLocaleString();
 /** 설명 속 강조 */
 const B = ({ children }: { children: ReactNode }) => <strong>{children}</strong>;
@@ -212,17 +219,17 @@ function build(m: WorkModel, step: number, p: number) {
   const at = (k: number, v: V3) => T[k](v);
   const deg = `${f1(m.angleDeg)}°`;
   if (step === 1) {
-    labels.push({ a: [x0 + ref * 0.3, -off, 0], b: [x0 + ref * 0.3, -off, H], text: isKo ? `레일 높이 ${H}` : `rail ${H}`, tone: 'dim' });
-    labels.push({ a: [x0 + ref * 0.15, 0, H + off * 0.5], b: [x0 + ref * 0.15, W, H + off * 0.5], text: isKo ? `폭 ${W}` : `width ${W}`, tone: 'dim' });
+    labels.push({ a: [x0 + ref * 0.3, -off, 0], b: [x0 + ref * 0.3, -off, H], text: isKo ? `레일 높이 ${C(H, m)}` : `rail ${C(H, m)}`, tone: 'dim' });
+    labels.push({ a: [x0 + ref * 0.15, 0, H + off * 0.5], b: [x0 + ref * 0.15, W, H + off * 0.5], text: isKo ? `폭 ${C(W, m)}` : `width ${C(W, m)}`, tone: 'dim' });
   }
   if (step >= 2) {
     const up = vert ? H + ref * 0.45 : H + ref * 0.25;
     labels.push({ a: at(0, [x1, W / 2, up]), text: m.names[0], tone: 'name' });
     labels.push({ a: at(1, [x2, W / 2, up]), text: m.names[1], tone: 'name' });
   }
-  if (step === 2) labels.push({ a: [x1, -off, 0], b: [x2, -off, 0], text: isKo ? `중심선 간격 A ${f0(m.A)}mm` : `A = ${f0(m.A)} mm`, tone: 'dim' });
+  if (step === 2) labels.push({ a: [x1, -off, 0], b: [x2, -off, 0], text: isKo ? `중심선 간격 A ${Lg(m.A, m)}` : `A = ${Lg(m.A, m)}`, tone: 'dim' });
   if (step === 3 || step === 4) {
-    const vt = isKo ? `V ${f1(full)}mm (좌우 ${f1(half)}씩)` : `V ${f1(full)} mm (${f1(half)} each side)`;
+    const vt = isKo ? `V ${C(full, m)} (좌우 ${C(half, m)}씩)` : `V ${C(full, m)} (${C(half, m)} each side)`;
     if (vert) {
       xs.forEach((xb, i) => {
         if (kinds[i] === 'vcut') labels.push({ a: [xb - half, -off * 0.45, H], b: [xb + half, -off * 0.45, H], text: vt, tone: 'cut' });
@@ -240,7 +247,7 @@ function build(m: WorkModel, step: number, p: number) {
     // 산 쪽(일자 절개)은 접으면 위가 벌어진다
     if (vert && kinds[i] === 'slit' && (i === 0 ? ph1 : ph2) > th * 0.5) {
       const xb = xs[i];
-      labels.push({ a: at(i, [xb, -off * 0.45, H]), b: at(i + 1, [xb, -off * 0.45, H]), text: isKo ? `틈 ${f1(gap)}mm 벌어짐` : `opens ${f1(gap)} mm`, tone: 'slit' });
+      labels.push({ a: at(i, [xb, -off * 0.45, H]), b: at(i + 1, [xb, -off * 0.45, H]), text: isKo ? `틈 ${C(gap, m)} 벌어짐` : `opens ${C(gap, m)}`, tone: 'slit' });
     }
   }
   if (step === 7) {
@@ -250,10 +257,10 @@ function build(m: WorkModel, step: number, p: number) {
   if (step === 8) {
     if (vert) {
       const P = at(2, [x3, W + off, 0]);
-      labels.push({ a: [P[0], P[1], 0], b: P, text: isKo ? `높이차 ${m.riseM}m` : `${m.route === 'down' ? 'drop' : 'rise'} ${m.riseM} m`, tone: 'dim' });
+      labels.push({ a: [P[0], P[1], 0], b: P, text: isKo ? `높이차 ${riseText(m)}` : `${m.route === 'down' ? 'drop' : 'rise'} ${riseText(m)}`, tone: 'dim' });
     } else {
       const P = at(2, [x3, W / 2, 0]);
-      labels.push({ a: [P[0], W / 2, 0], b: P, text: isKo ? `옆 이동 ${m.riseM}m` : `offset ${m.riseM} m`, tone: 'dim' });
+      labels.push({ a: [P[0], W / 2, 0], b: P, text: isKo ? `옆 이동 ${riseText(m)}` : `offset ${riseText(m)}`, tone: 'dim' });
     }
     labels.push({ a: at(1, [x1 + ref * 0.9, W / 2, vert ? -ref * 0.25 : H]), text: deg, tone: 'angle' });
   }
@@ -424,51 +431,51 @@ export default function TrayWork3D(m: WorkModel) {
   const [n1, n2] = names;
   const dirWord = m.route === 'up' ? (isKo ? '위로' : 'up') : (isKo ? '아래로' : 'down');
   const STEPS: { title: string; body: ReactNode }[] = isKo ? [
-    { title: '자재 준비', body: <>곧은 트레이 한 본을 준비합니다. 바닥판 양옆에 옆벽(<B>레일</B>, 높이 {m.H}mm)이 서 있는 ㄷ자 모양이고, 폭은 {m.W}mm입니다.</> },
+    { title: '자재 준비', body: <>곧은 트레이 한 본을 준비합니다. 바닥판 양옆에 옆벽(<B>레일</B>, 높이 {C(m.H, m)})이 서 있는 ㄷ자 모양이고, 폭은 {C(m.W, m)}입니다.</> },
     { title: '꺾을 자리 표시', body: vert
-      ? <>꺾을 자리 두 곳(<B>{n1}</B>, <B>{n2}</B>)에 <B>파란 점선</B>으로 중심선을 긋습니다. 바닥판과 양쪽 레일에 모두 긋고, 두 선 사이는 바닥판을 따라 <B>{f0(m.A)}mm</B>입니다.</>
-      : <>꺾을 자리 두 곳(<B>{n1}</B>, <B>{n2}</B>)에 <B>파란 점선</B>으로 중심선을 긋습니다. 두 선 사이는 <B>{f0(m.A)}mm</B>입니다.</> },
+      ? <>꺾을 자리 두 곳(<B>{n1}</B>, <B>{n2}</B>)에 <B>파란 점선</B>으로 중심선을 긋습니다. 바닥판과 양쪽 레일에 모두 긋고, 두 선 사이는 바닥판을 따라 <B>{Lg(m.A, m)}</B>입니다.</>
+      : <>꺾을 자리 두 곳(<B>{n1}</B>, <B>{n2}</B>)에 <B>파란 점선</B>으로 중심선을 긋습니다. 두 선 사이는 <B>{Lg(m.A, m)}</B>입니다.</> },
     { title: '자를 모양 표시', body: vert
       ? (g.kinds[0] === 'vcut'
-        ? <><B>{n1}</B>: 양쪽 레일 윗면에 중심선에서 좌우로 <B>{f1(half)}mm</B>씩 표시하고 바닥 쪽 중심선 끝과 이어 <B>빨간 V자</B>를 그립니다. <B>{n2}</B>: 중심선을 따라 <B>일자로</B> 자를 곳입니다(주황 선). 파란 실선은 바닥판이 접히는 선입니다.</>
-        : <><B>{n1}</B>: 중심선을 따라 <B>일자로</B> 자를 곳입니다(주황 선). <B>{n2}</B>: 양쪽 레일 윗면에 중심선에서 좌우로 <B>{f1(half)}mm</B>씩 표시하고 바닥 쪽 중심선 끝과 이어 <B>빨간 V자</B>를 그립니다. 파란 실선은 바닥판이 접히는 선입니다.</>)
-      : <>바닥판에 <B>빨간 V자</B>를 두 개 그립니다. <B>{n1}</B>은 비키는 쪽(앞) 레일에서, <B>{n2}</B>는 반대쪽(뒤) 레일에서 중심선 좌우로 <B>{f1(half)}mm</B>씩 벌어지고, 뾰족한 끝은 맞은편 레일에 닿습니다. 크기는 같고 방향만 반대입니다. 파란 실선은 자르지 않고 <B>접는 곳</B>입니다.</> },
+        ? <><B>{n1}</B>: 양쪽 레일 윗면에 중심선에서 좌우로 <B>{C(half, m)}</B>씩 표시하고 바닥 쪽 중심선 끝과 이어 <B>빨간 V자</B>를 그립니다. <B>{n2}</B>: 중심선을 따라 <B>일자로</B> 자를 곳입니다(주황 선). 파란 실선은 바닥판이 접히는 선입니다.</>
+        : <><B>{n1}</B>: 중심선을 따라 <B>일자로</B> 자를 곳입니다(주황 선). <B>{n2}</B>: 양쪽 레일 윗면에 중심선에서 좌우로 <B>{C(half, m)}</B>씩 표시하고 바닥 쪽 중심선 끝과 이어 <B>빨간 V자</B>를 그립니다. 파란 실선은 바닥판이 접히는 선입니다.</>)
+      : <>바닥판에 <B>빨간 V자</B>를 두 개 그립니다. <B>{n1}</B>은 비키는 쪽(앞) 레일에서, <B>{n2}</B>는 반대쪽(뒤) 레일에서 중심선 좌우로 <B>{C(half, m)}</B>씩 벌어지고, 뾰족한 끝은 맞은편 레일에 닿습니다. 크기는 같고 방향만 반대입니다. 파란 실선은 자르지 않고 <B>접는 곳</B>입니다.</> },
     { title: '자르기', body: vert
       ? <><B>빨간 V자</B> 부분을 양쪽 레일에서 잘라 냅니다. 일자 절개 자리는 레일 위에서 바닥판까지 <B>한 줄로</B> 자릅니다. <B>바닥판은 어느 쪽도 자르지 않습니다.</B></>
-      : <>바닥판의 <B>빨간 V자</B>와, 그 자리의 레일 <B>{f1(full)}mm</B>를 잘라 냅니다. 맞은편 레일(파란 실선)은 <B>자르지 않습니다</B> — 그곳이 접히는 곳입니다.</> },
+      : <>바닥판의 <B>빨간 V자</B>와, 그 자리의 레일 <B>{C(full, m)}</B>를 잘라 냅니다. 맞은편 레일(파란 실선)은 <B>자르지 않습니다</B> — 그곳이 접히는 곳입니다.</> },
     { title: `${n1} 꺾기`, body: vert
       ? (g.kinds[0] === 'vcut'
         ? <><B>{n1}</B>에서 트레이를 <B>{dirWord} {deg}</B> 접습니다. 잘라 낸 V 틈이 닫히면서 레일 끝끼리 맞닿습니다.</>
-        : <><B>{n1}</B>에서 트레이를 <B>{dirWord} {deg}</B> 접습니다. 일자로 자른 레일이 벌어져 위쪽에 <B>{f1(gap)}mm</B> 틈이 생깁니다 — 나중에 연결판으로 덮습니다.</>)
+        : <><B>{n1}</B>에서 트레이를 <B>{dirWord} {deg}</B> 접습니다. 일자로 자른 레일이 벌어져 위쪽에 <B>{C(gap, m)}</B> 틈이 생깁니다 — 나중에 연결판으로 덮습니다.</>)
       : <><B>{n1}</B>에서 비키는 쪽으로 <B>{deg}</B> 돌립니다. 바닥판의 V 틈이 닫히고, 맞은편 레일은 파란 선에서 꺾입니다.</> },
     { title: `${n2} 꺾기`, body: vert
       ? (g.kinds[1] === 'vcut'
         ? <><B>{n2}</B>에서 반대로 <B>{deg}</B> 접어 다시 수평으로 만듭니다. 잘라 낸 V 틈이 닫히면서 레일 끝끼리 맞닿습니다.</>
-        : <><B>{n2}</B>에서 반대로 <B>{deg}</B> 접어 다시 수평으로 만듭니다. 일자로 자른 레일이 벌어져 위쪽에 <B>{f1(gap)}mm</B> 틈이 생깁니다 — 연결판으로 덮습니다.</>)
+        : <><B>{n2}</B>에서 반대로 <B>{deg}</B> 접어 다시 수평으로 만듭니다. 일자로 자른 레일이 벌어져 위쪽에 <B>{C(gap, m)}</B> 틈이 생깁니다 — 연결판으로 덮습니다.</>)
       : <><B>{n2}</B>에서 반대로 <B>{deg}</B> 돌려 원래 방향으로 되돌립니다.</> },
     { title: '연결판 고정', body: <>꺾인 자리마다 양쪽 레일 바깥에 <B>각도 조절형 연결판</B>(초록)을 대고 볼트로 조입니다. 벌어진 틈도 연결판이 덮습니다. 볼트 구멍은 연결판을 대고 그 구멍 위치에 맞춰 뚫습니다.</> },
     { title: '완성', body: vert
-      ? <>{m.route === 'up' ? '오르막' : '내리막'} 구간 완성 — 높이차 <B>{m.riseM}m</B>, 각도 <B>{deg}</B>. 꺾인 자리 양쪽 <B>600mm 안</B>에 받침(행거)을 답니다.</>
-      : <>옆으로 <B>{m.riseM}m</B> 비킨 구간 완성 — 각도 <B>{deg}</B>. 꺾인 자리 양쪽 <B>600mm 안</B>에 받침(행거)을 답니다.</> },
+      ? <>{m.route === 'up' ? '오르막' : '내리막'} 구간 완성 — 높이차 <B>{riseText(m)}</B>, 각도 <B>{deg}</B>. 꺾인 자리 양쪽 <B>600mm 안</B>에 받침(행거)을 답니다.</>
+      : <>옆으로 <B>{riseText(m)}</B> 비킨 구간 완성 — 각도 <B>{deg}</B>. 꺾인 자리 양쪽 <B>600mm 안</B>에 받침(행거)을 답니다.</> },
   ] : [
-    { title: 'Get the tray', body: <>Start with one straight length of tray: a bottom with a <B>side rail</B> ({m.H} mm high) on each side, {m.W} mm wide.</> },
-    { title: 'Mark the bends', body: <>Draw a centerline (<B>blue dashes</B>) at both bends — <B>{n1}</B> and <B>{n2}</B> — {vert ? 'across the bottom and up both rails' : 'across the bottom'}. They are <B>{f0(m.A)} mm</B> apart.</> },
+    { title: 'Get the tray', body: <>Start with one straight length of tray: a bottom with a <B>side rail</B> ({C(m.H, m)} high) on each side, {C(m.W, m)} wide.</> },
+    { title: 'Mark the bends', body: <>Draw a centerline (<B>blue dashes</B>) at both bends — <B>{n1}</B> and <B>{n2}</B> — {vert ? 'across the bottom and up both rails' : 'across the bottom'}. They are <B>{Lg(m.A, m)}</B> apart.</> },
     { title: 'Mark the cuts', body: vert
-      ? <>At the V-cut bend, mark <B>{f1(half)} mm</B> each side of the centerline on top of both rails and join to the bottom of the centerline: the <B>red V</B>. At the other bend the rail is cut <B>straight</B> along the centerline (orange). The solid blue line is where the bottom folds.</>
-      : <>Draw two <B>red Vs</B> on the bottom: <B>{n1}</B> opens <B>{f1(half)} mm</B> each side on the near (offset-side) rail, <B>{n2}</B> on the far rail; each point touches the opposite rail. Same size, opposite direction. The solid blue line is a <B>fold, not a cut</B>.</> },
+      ? <>At the V-cut bend, mark <B>{C(half, m)}</B> each side of the centerline on top of both rails and join to the bottom of the centerline: the <B>red V</B>. At the other bend the rail is cut <B>straight</B> along the centerline (orange). The solid blue line is where the bottom folds.</>
+      : <>Draw two <B>red Vs</B> on the bottom: <B>{n1}</B> opens <B>{C(half, m)}</B> each side on the near (offset-side) rail, <B>{n2}</B> on the far rail; each point touches the opposite rail. Same size, opposite direction. The solid blue line is a <B>fold, not a cut</B>.</> },
     { title: 'Cut', body: vert
       ? <>Cut the <B>red V</B> out of both rails. At the slit bend, cut each rail straight down to the bottom. <B>Never cut the bottom.</B></>
-      : <>Cut out the <B>red V</B> in the bottom and <B>{f1(full)} mm</B> of rail above it. Do <B>not</B> cut the opposite rail (blue) — that is where it folds.</> },
+      : <>Cut out the <B>red V</B> in the bottom and <B>{C(full, m)}</B> of rail above it. Do <B>not</B> cut the opposite rail (blue) — that is where it folds.</> },
     { title: `Bend: ${n1}`, body: vert
-      ? <>Fold the tray <B>{dirWord} {deg}</B> at <B>{n1}</B>. {g.kinds[0] === 'vcut' ? 'The V closes and the rail ends meet.' : <>The slit rail opens a <B>{f1(gap)} mm</B> gap at the top — a splice plate covers it later.</>}</>
+      ? <>Fold the tray <B>{dirWord} {deg}</B> at <B>{n1}</B>. {g.kinds[0] === 'vcut' ? 'The V closes and the rail ends meet.' : <>The slit rail opens a <B>{C(gap, m)}</B> gap at the top — a splice plate covers it later.</>}</>
       : <>Swing the tray <B>{deg}</B> toward the offset at <B>{n1}</B>. The V in the bottom closes and the opposite rail folds at the blue line.</> },
     { title: `Bend: ${n2}`, body: vert
-      ? <>Fold back <B>{deg}</B> at <B>{n2}</B> so the tray is level again. {g.kinds[1] === 'vcut' ? 'The V closes and the rail ends meet.' : <>The slit rail opens a <B>{f1(gap)} mm</B> gap at the top — cover it with a splice plate.</>}</>
+      ? <>Fold back <B>{deg}</B> at <B>{n2}</B> so the tray is level again. {g.kinds[1] === 'vcut' ? 'The V closes and the rail ends meet.' : <>The slit rail opens a <B>{C(gap, m)}</B> gap at the top — cover it with a splice plate.</>}</>
       : <>Swing back <B>{deg}</B> at <B>{n2}</B> to the original direction.</> },
     { title: 'Fit splice plates', body: <>At every bend, bolt an <B>adjustable splice plate</B> (green) to the outside of both rails. The plates also cover any gap. Drill the bolt holes through the plate holes.</> },
     { title: 'Done', body: vert
-      ? <>Finished {m.route === 'up' ? 'rise' : 'drop'}: <B>{m.riseM} m</B> at <B>{deg}</B>. Support the tray within <B>600 mm (2 ft)</B> of each bend.</>
-      : <>Finished offset: <B>{m.riseM} m</B> sideways at <B>{deg}</B>. Support the tray within <B>600 mm (2 ft)</B> of each bend.</> },
+      ? <>Finished {m.route === 'up' ? 'rise' : 'drop'}: <B>{riseText(m)}</B> at <B>{deg}</B>. Support the tray within <B>{m.units === 'imperial' ? '2 ft (600 mm)' : '600 mm (2 ft)'}</B> of each bend.</>
+      : <>Finished offset: <B>{riseText(m)}</B> sideways at <B>{deg}</B>. Support the tray within <B>{m.units === 'imperial' ? '2 ft (600 mm)' : '600 mm (2 ft)'}</B> of each bend.</> },
   ];
 
   const placed = layout(labels.map(l => ({ l, a: scr(l.a), b: l.b ? scr(l.b) : undefined })), VB_W, VB_H, fs);
@@ -563,8 +570,8 @@ export default function TrayWork3D(m: WorkModel) {
       {compressed && (
         <p className={s.work_note}>
           {isKo
-            ? `※ 한눈에 보이도록 두 꺾임 사이 길이를 바꿔 그렸습니다. 실제 중심선 간격은 ${f0(m.A)}mm입니다.`
-            : `※ The length between the bends is drawn shorter or longer to fit. The real spacing is ${f0(m.A)} mm.`}
+            ? `※ 한눈에 보이도록 두 꺾임 사이 길이를 바꿔 그렸습니다. 실제 중심선 간격은 ${Lg(m.A, m)}입니다.`
+            : `※ The length between the bends is drawn shorter or longer to fit. The real spacing is ${Lg(m.A, m)}.`}
         </p>
       )}
     </figure>
