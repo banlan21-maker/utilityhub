@@ -1,5 +1,5 @@
 import { CHANGELOG } from '@/lib/changelog';
-import { changesThisMonth, getHomeVisitStats, lastUpdatedLabel, tickerItems } from '@/lib/homeStats';
+import { changesThisMonth, getHomeVisitStats, lastUpdatedLabel, POPULAR_MIN, tickerItems } from '@/lib/homeStats';
 import { PageHead, Pill, fmt } from '../ui';
 import HomeSettingsForm from './HomeSettingsForm';
 import s from '../../admin.module.css';
@@ -45,7 +45,7 @@ export default async function HomeScreen() {
 
         <div className={s.stack}>
           <section className={s.card}>
-            <div className={s.cardHead}><h2 className={s.cardTitle}>이번 주 많이 찾는 도구</h2><span className={s.cardNote}>7일 방문자 순 · 3개 이상 모이면 표시</span></div>
+            <div className={s.cardHead}><h2 className={s.cardTitle}>이번 주 많이 찾는 도구</h2><span className={s.cardNote}>7일 방문자 {POPULAR_MIN}명 이상인 도구 · 3개 이상이면 표시</span></div>
             {v.popular.length ? (
               <ol style={{ margin: 0, paddingLeft: '1.2rem', fontSize: '0.88rem', lineHeight: 1.8 }}>
                 {v.popular.map((p) => <li key={p.href}>{p.emoji} {p.ko}</li>)}

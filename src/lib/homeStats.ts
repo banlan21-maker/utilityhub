@@ -37,6 +37,9 @@ export interface HomeVisitStats {
   settings: HomeSettings;
 }
 
+/** "이번 주 많이 찾는 도구"에 오르는 최소 방문자 수 (최근 7일) */
+export const POPULAR_MIN = 5;
+
 const kstToday = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 
 async function compute(): Promise<HomeVisitStats> {
@@ -61,7 +64,8 @@ async function compute(): Promise<HomeVisitStats> {
     const href = r.key.replace(/^\/(ko|en)/, '');
     if (byHref.has(href)) score.set(href, (score.get(href) ?? 0) + Number(r.visitors));
   }
-  const ranked = [...score.entries()].filter(([, v]) => v >= 2).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  // 7일 방문자(하루 단위 합) 5명 이상만 — 두세 명짜리가 "많이 찾는 도구"로 보이지 않게 (2026-12-10)
+  const ranked = [...score.entries()].filter(([, v]) => v >= POPULAR_MIN).sort((a, b) => b[1] - a[1]).slice(0, 5);
   // 순위가 의미 있으려면 최소 3개 도구에 기록이 있어야 한다
   const popular = ranked.length >= 3
     ? ranked.map(([href]) => { const t = byHref.get(href)!; return { href, ko: t.nameKo ?? t.slug, en: t.nameEn ?? t.nameKo ?? t.slug, emoji: t.emoji }; })
@@ -73,7 +77,7 @@ export const getHomeVisitStats = unstable_cache(
   async () => {
     try { return await compute(); } catch { return { today: 0, total: 0, popular: [], settings: DEFAULT_HOME_SETTINGS }; }
   },
-  ['home-visit-stats-v1'],
+  ['home-visit-stats-v2'],
   { revalidate: 600, tags: [HOME_TAG] },
 );
 
