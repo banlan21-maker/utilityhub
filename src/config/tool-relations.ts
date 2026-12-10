@@ -83,6 +83,7 @@ const FILL_ORDER: string[] = [
   'utilities/lifestyle/saju-compatibility',
   'utilities/lifestyle/coffee-yield-calc',
   'utilities/lifestyle/supplement-cost-calc',
+  'utilities/lifestyle/camping-power-calc',
   'utilities/security/privacy-masking',
   'utilities/security/password-generator',
   'utilities/security/url-safety',
@@ -503,6 +504,12 @@ export const TOOL_RELATIONS: Record<string, string[]> = {
     'utilities/utility/sling-angle-calc',
     'utilities/utility/piping-calc',
     'utilities/utility/concrete-calc',
+  ],
+  'utilities/lifestyle/camping-power-calc': [
+    'utilities/productivity/solar-master',
+    'utilities/lifestyle/ac-capacity-calc',
+    'utilities/utility/wire-size-calc',
+    'utilities/utility/unit-converter',
   ],
   'utilities/utility/conduit-bend-calc': [
     'utilities/utility/cable-tray-calc',

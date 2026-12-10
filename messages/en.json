@@ -753,6 +753,10 @@
   },
   "LifestyleBoard": {
     "subtitle": "Lifestyle and health tools for better daily living.",
+    "camping-power-calc": {
+      "title": "Camping Power Calculator",
+      "desc": "How long a power bank, power station, 12V battery or EV runs your fridge, electric blanket and lights — just enter the number on the label."
+    },
     "gpa-calc": {
       "title": "GPA Converter",
       "desc": "Convert between different GPA scales and manage your grades."
