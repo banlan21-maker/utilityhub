@@ -45,13 +45,12 @@ export const APPLIANCES: AppliancePreset[] = [
   // ── 난방 ──
   {
     id: 'electric-mat', category: 'heating', icon: '🛏️', ko: '전기장판', en: 'Electric heating pad',
-    w: 150, duty: 1, dutySourced: true, measuredAvg: true, hours: 8, port: 'ac', surge: 1,
-    rangeKo: '최고 온도로 8시간 켰을 때 제품에 따라 930~1,503Wh(시간당 116~188W). 정격은 1인 70W~2인 250W',
-    rangeEn: 'Korean Consumer Agency test: 930–1,503 Wh over 8 h on the highest setting (116–188 W average). Rated 70–250 W',
+    w: 137, duty: 1, dutySourced: true, measuredAvg: true, hours: 8, port: 'ac', surge: 1,
+    rangeKo: '한국소비자원 8개 제품 시험(2020): 최고 온도로 8시간 930~1,503Wh, 평균 1,097Wh = 시간당 약 137W. 온도를 낮추면 덜 씀',
+    rangeEn: 'Korea Consumer Agency test of 8 pads (2020): 930–1,503 Wh over 8 h on the highest setting, average 1,097 Wh ≈ 137 W. Less on lower settings',
     source: [
-      { label: '한국소비자원 전기장판 8개 제품 시험(서울시 미디어허브 보도)', url: 'https://mediahub.seoul.go.kr/archives/2000132' },
-      { label: '일월 초절전형 싱글 70W', url: 'https://prod.danawa.com/info/?pcode=12523580' },
-      { label: '한일 2인용 250W', url: 'https://www.e-himart.co.kr/app/goods/goodsDetail?goodsNo=0021340462' },
+      { label: '한국소비자원 전기장판 8개 제품 비교 시험 (최고온도 8시간 소비전력량 표)', url: 'https://www.kca.go.kr/webzine/board/view?menuId=MENU00307&linkId=275&div=kca_2102' },
+      { label: '소비자24 비교공감 — 전기장판, 온도균일성·소비전력량에서 차이', url: 'https://www.consumer.go.kr/user/ftc/consumer/cnsmrBBS/80/selectInfoCmprDetail.do?infoId=A1078376' },
     ],
   },
   {
@@ -148,7 +147,7 @@ export const APPLIANCES: AppliancePreset[] = [
     id: 'rice-cooker', category: 'cooking', icon: '🍚', ko: '소형 전기밥솥', en: 'Small rice cooker',
     w: 360, duty: 1, dutySourced: false, hours: 0.5, port: 'ac', surge: 1,
     rangeKo: '3인용 약 360W, IH 대형은 1,000W 이상', rangeEn: '3-cup about 360 W; large IH models 1,000 W+',
-    source: [{ label: '쿠쿠 CR-0322P 3인용 360W', url: 'https://prod.danawa.com/info/?pcode=1635' }],
+    source: [{ label: '쿠쿠 CR-0322P 3인용 소비전력 360W (다나와 사양)', url: 'https://prod.danawa.com/info/?pcode=1635' }],
   },
   {
     id: 'coffee', category: 'cooking', icon: '☕', ko: '캡슐 커피머신', en: 'Capsule coffee machine',

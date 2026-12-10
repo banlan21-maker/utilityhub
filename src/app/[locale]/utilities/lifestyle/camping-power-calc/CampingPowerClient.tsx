@@ -9,7 +9,7 @@ import ShareBar from '@/app/components/ShareBar';
 import { ui } from '@/app/components/ui';
 import {
   batteryWh, runtime, warnings, drawW, ampsToW, monthlyKwhToW,
-  EFF, USABLE, V2L_MAX_W, MAINS_V, ROUGH_SIZES, MAH_VOLTS,
+  EFF, EFF_OPTIONS, USABLE, V2L_MAX_W, MAINS_V, ROUGH_SIZES, MAH_VOLTS,
   type BatteryUnit, type Chem, type Load, type Warning,
 } from '@/lib/campingPower';
 import { APPLIANCES, CATEGORIES, applianceW, type ApplianceCategory, type Port } from '@/lib/campingAppliances';
@@ -61,6 +61,7 @@ export default function CampingPowerClient({ header, seo }: { header?: React.Rea
   const [rough, setRough] = useState<number | null>(null);
   const [outlet, setOutlet] = useState<Outlet>('unknown');
   const [maxOutText, setMaxOutText] = useState('');
+  const [eff, setEff] = useState<number>(EFF);
   const [labelKind, setLabelKind] = useState<LabelKind>('powerbank');
   const [showLabels, setShowLabels] = useState(false);
   const [notice, setNotice] = useState('');
@@ -122,7 +123,7 @@ export default function CampingPowerClient({ header, seo }: { header?: React.Rea
     return { id: it.key, w, duty, count: it.count, hours: Math.min(hours, 24), port: it.port, surge: p?.surge ?? 1, heating: p?.category === 'heating', mine };
   };
   const loads = items.map(itemLoad).filter((l): l is NonNullable<ReturnType<typeof itemLoad>> => l !== null);
-  const result = batOk ? runtime(batOk.usableWh, loads) : null;
+  const result = batOk ? runtime(batOk.usableWh, loads, eff) : null;
 
   const approx = (unit === 'unknown' && !!rough) || (unit === 'W' && wAsWh) || loads.some(l => !l.mine);
   const maxOutN = num(maxOutText);
@@ -251,8 +252,8 @@ export default function CampingPowerClient({ header, seo }: { header?: React.Rea
     loads.forEach((l, i) => {
       const it = items.find(x => x.key === l.id)!;
       const parts = `${nf(l.w)}W${l.duty !== 1 ? ` × ${nf(l.duty * 100)}%` : ''}${l.count > 1 ? ` × ${l.count}` : ''}`;
-      howLines.push(L(`${'③④⑤⑥⑦⑧⑨⑩'[Math.min(i, 7)]} ${nameOf(it)}: ${parts} ÷ 효율 ${EFF} = 배터리에서 약 ${nf(drawW(l), 1)}W씩 빠져나가요`,
-        `${'③④⑤⑥⑦⑧⑨⑩'[Math.min(i, 7)]} ${nameOf(it)}: ${parts} ÷ efficiency ${EFF} = about ${nf(drawW(l), 1)} W from the battery`));
+      howLines.push(L(`${'③④⑤⑥⑦⑧⑨⑩'[Math.min(i, 7)]} ${nameOf(it)}: ${parts} ÷ 효율 ${eff} = 배터리에서 약 ${nf(drawW(l, eff), 1)}W씩 빠져나가요`,
+        `${'③④⑤⑥⑦⑧⑨⑩'[Math.min(i, 7)]} ${nameOf(it)}: ${parts} ÷ efficiency ${eff} = about ${nf(drawW(l, eff), 1)} W from the battery`));
     });
     howLines.push(L(`→ 전부 같이 켜두면: ${nf(batOk.usableWh)}Wh ÷ ${nf(result.totalDrawW, 1)}W = ${fmtDur(result.hoursAll)}`, `→ All on together: ${nf(batOk.usableWh)} Wh ÷ ${nf(result.totalDrawW, 1)} W = ${fmtDur(result.hoursAll)}`));
     if (Number.isFinite(result.days)) howLines.push(L(`→ 하루 사용량 ${nf(result.dailyWh)}Wh로 나누면 ${nf(result.days, 1)}일`, `→ Daily use ${nf(result.dailyWh)} Wh, so ${nf(result.days, 1)} days`));
@@ -428,6 +429,11 @@ export default function CampingPowerClient({ header, seo }: { header?: React.Rea
             <div className={ui.inputGroup}><input id="cp-max" className={ui.input} inputMode="decimal" placeholder={L('예: 1800', 'e.g. 1800')} value={maxOutText} onChange={e => setMaxOutText(e.target.value.slice(0, 8))} /><span className={ui.unit}>W</span></div>
             <p className={ui.hint}>{L('"AC 출력", "정격 출력", "Output" 옆에 적혀 있어요. 넣으면 한꺼번에 켤 수 있는지도 확인해요.', 'Printed next to “AC Output”, “Rated output” or “Output”. We use it to check what can run at once.')}</p>
           </div>
+          <div className={ui.field}>
+            <span className={ui.label}>{L('변환 효율 (전기를 바꾸며 잃는 양)', 'Conversion efficiency')}</span>
+            <div className={ui.chips}>{EFF_OPTIONS.map(o => chip(eff, o.eff, setEff, ko ? o.ko : o.en))}</div>
+            <p className={ui.hint}>{L('제조사 안내는 85%예요. 한 리뷰에서 Jackery 240 v2를 직접 재 보니 콘센트 출력 75%, 12V 출력 86%였어요. 넉넉하게 잡고 싶으면 75%를 고르세요.', 'Makers quote 85%. One reviewer measured a Jackery 240 v2 at 75% through AC and 86% through 12 V. Pick 75% for a cautious estimate.')}</p>
+          </div>
         </details>
       </section>
 
@@ -601,7 +607,7 @@ export default function CampingPowerClient({ header, seo }: { header?: React.Rea
               <details className={s.more}>
                 <summary>{L('어떻게 계산했나요?', 'How was this calculated?')}</summary>
                 <ol className={s.how}>{howLines.map((t, i) => <li key={i}>{t}</li>)}</ol>
-                <p className={ui.hint}>{L(`효율 ${EFF}는 파워뱅크가 전기를 바꾸면서 잃는 양을 뺀 값이에요(Jackery·Anker 안내 85%).`, `Efficiency ${EFF} accounts for conversion losses (Jackery and Anker both use about 85%).`)}</p>
+                <p className={ui.hint}>{L(`효율 ${eff}는 파워뱅크가 전기를 바꾸면서 잃는 양을 뺀 값이에요. 제조사(Jackery·Anker)는 85%로 안내하지만, 독립 측정에서는 콘센트 출력 62~75%, 12V 출력 53~86%로 나온 사례도 있어요. 위 "더 정확하게"에서 바꿀 수 있어요.`, `Efficiency ${eff} covers conversion losses. Makers (Jackery, Anker) plan on 85%, but independent tests have measured 62–75% through AC and 53–86% through 12 V. Change it under “More accurate” above.`)}</p>
               </details>
 
               <div className={s.btn_row}>

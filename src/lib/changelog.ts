@@ -13,6 +13,7 @@ export interface ChangeEntry {
 }
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-10', type: 'fix', href: '/utilities/lifestyle/camping-power-calc', ko: '캠핑 전력 계산기 — 전기장판 값을 소비자원 8개 제품 실측 평균(137W)으로, 변환 효율 75%(독립 측정) 선택 추가', en: 'Camping Power Calculator — heating pad now uses the measured 8-product average (137 W); optional 75% efficiency from independent tests' },
   { date: '2026-12-10', type: 'new', href: '/utilities/lifestyle/camping-power-calc', ko: '캠핑 전력 계산기 — 보조배터리·파워뱅크·전기차 V2L로 전기장판·캠핑 냉장고 몇 시간, 라벨 숫자만 넣으면 계산, 제품별 소비전력 근거표', en: 'Camping Power Calculator — power bank, power station and EV runtime for fridges, blankets and lights, with sourced appliance watts' },
   { date: '2026-12-10', type: 'fix', href: '/utilities/utility/conduit-bend-calc', ko: '전선관 벤딩 계산기 — 롤링 오프셋·백투백·4점 새들 작업 순서 문장 정리, 휴대폰 따옴표(″) 입력 인식, 휴대폰 그림 높이 글자 잘림 수정', en: 'Conduit Bending Calculator — clearer rolling offset, back-to-back and 4-point saddle steps, smart-quote inch input, phone drawing label fix' },
   { date: '2026-12-10', type: 'fix', href: '/utilities/utility/wire-size-calc', ko: '전선 굵기 계산기 — 트레이 회로 12개 이상 보정계수(0.72) 표시, 옥내 최소 굵기(2.5sq)보다 가는 1.5sq 차단기 값에 안내 표시', en: 'Wire Size Calculator — tray correction factors shown for 12+ circuits, note on 1.5 mm² below the indoor minimum' },

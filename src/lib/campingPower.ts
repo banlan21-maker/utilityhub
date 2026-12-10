@@ -5,8 +5,15 @@ import type { Port } from './campingAppliances';
 
 /** 보조배터리 mAh → Wh 환산 전압. 샤오미 3.7V(20,000mAh = 74Wh), 앤커 3.6V(72Wh) */
 export const MAH_VOLTS = [3.7, 3.6] as const;
-/** 변환 효율 — Jackery 공식 사용시간 = 용량 × 0.85 ÷ W, Anker "AC 약 85%". DC·USB·V2L 공식 수치는 없어 같은 값 */
+/** 변환 효율 기본값 — Jackery 공식 사용시간 = 용량 × 0.85 ÷ W, Anker "AC 약 85%".
+ *  독립 측정: Jackery Explorer 240 v2 리뷰 AC 75%·12V 86%(thetechnologyman), 1,260Wh 제품 AC 62%·12V 53%(Didier Stevens 2025).
+ *  USB·전기차 V2L 은 검증 가능한 측정 자료가 없어 같은 기본값을 쓴다. */
 export const EFF = 0.85;
+/** 화면에서 고르는 효율 — 기본(제조사 안내)과 독립 측정 사례 */
+export const EFF_OPTIONS = [
+  { eff: 0.85, ko: '85% — 제조사 안내 (Jackery·Anker)', en: '85% — maker guidance (Jackery, Anker)' },
+  { eff: 0.75, ko: '75% — 독립 측정 사례 (Jackery 240 v2, 콘센트)', en: '75% — independent test (Jackery 240 v2, AC)' },
+] as const;
 /** 12V 배터리 종류별 쓸 수 있는 비율 — Dometic(LiFePO4 거의 100%, 납축 50%), Trojan(20~50% 권장). 모름은 가장 보수적인 납산 */
 export const USABLE = { lifepo4: 1, leadAcid: 0.5, unknown: 0.5 } as const;
 export type Chem = keyof typeof USABLE;
@@ -72,7 +79,7 @@ export interface Load {
 }
 
 /** 이 제품 때문에 배터리에서 빠져나가는 평균 W */
-export const drawW = (l: Load) => (l.w * l.duty * l.count) / EFF;
+export const drawW = (l: Load, eff: number = EFF) => (l.w * l.duty * l.count) / eff;
 
 export interface Runtime {
   /** 전부 같이 계속 켜 둘 때 배터리 부담 합 */
@@ -83,11 +90,11 @@ export interface Runtime {
   shares: { id: string; wh: number; pct: number }[];
 }
 
-export function runtime(usableWh: number, loads: Load[]): Runtime | null {
+export function runtime(usableWh: number, loads: Load[], eff: number = EFF): Runtime | null {
   const live = loads.filter(l => pos(l.w) && pos(l.count) && l.duty > 0);
   if (!live.length || !pos(usableWh)) return null;
-  const totalDrawW = live.reduce((a, l) => a + drawW(l), 0);
-  const per = live.map(l => ({ id: l.id, wh: drawW(l) * Math.max(0, l.hours) }));
+  const totalDrawW = live.reduce((a, l) => a + drawW(l, eff), 0);
+  const per = live.map(l => ({ id: l.id, wh: drawW(l, eff) * Math.max(0, l.hours) }));
   const dailyWh = per.reduce((a, p) => a + p.wh, 0);
   return {
     totalDrawW,

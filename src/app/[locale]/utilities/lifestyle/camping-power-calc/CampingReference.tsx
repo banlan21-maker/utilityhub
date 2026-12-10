@@ -22,6 +22,7 @@ export default function CampingReference({ locale }: { locale: string }) {
   const matH = hours(1000, 'electric-mat');
   const fridgeDay = runtime(1000, [load('compressor-fridge')])!.dailyWh;
   const evMatWh = runtime(1000, [{ ...load('electric-mat'), hours: 8 }])!.dailyWh;
+  const matW = preset('electric-mat').w;
 
   return (
     <section className={r.ref} aria-labelledby="camp-ref">
@@ -33,7 +34,8 @@ export default function CampingReference({ locale }: { locale: string }) {
           <p>
             배터리 용량(Wh)은 물통 크기, 제품 소비전력(W)은 수도꼭지 세기입니다. 물통 크기를 수도꼭지 세기로 나누면 쓸 수 있는 시간이 나옵니다.
             다만 파워뱅크가 배터리 전기를 220V나 USB 전기로 바꾸는 동안 일부가 열로 사라지므로, 계산기는 제조사 안내(Jackery·Anker 약 85%)대로 용량에 {EFF}를 곱합니다.
-            예를 들어 1,000Wh 파워뱅크로 전기장판(한국소비자원 시험 평균 약 150W)을 켜면 1,000 × {EFF} ÷ 150 ≈ <strong>{dur(matH)}</strong>입니다.
+            독립 측정에서는 이보다 낮게 나온 사례도 있습니다(Jackery Explorer 240 v2 리뷰: 콘센트 75%, 12V 86% / 다른 1,260Wh 제품: 콘센트 62%, 12V 53%). 넉넉하게 잡으려면 계산기에서 효율 75%를 고르세요.
+            예를 들어 1,000Wh 파워뱅크로 전기장판(한국소비자원 8개 제품 시험 평균 시간당 약 {matW}W)을 켜면 1,000 × {EFF} ÷ {matW} ≈ <strong>{dur(matH)}</strong>입니다.
             보조배터리처럼 mAh로 적힌 제품은 <code>mAh ÷ 1000 × 3.7V</code>로 Wh를 구하고, 12V 캠핑 배터리(Ah)는 <code>Ah × 12V</code>에 쓸 수 있는 비율을 곱합니다.
           </p>
         </>
@@ -42,7 +44,7 @@ export default function CampingReference({ locale }: { locale: string }) {
           <h3>1. The math: runtime = capacity (Wh) × efficiency ÷ load (W)</h3>
           <p>
             Battery capacity in watt-hours is the size of the tank; an appliance’s watts are how far the faucet is open. Divide one by the other and you get hours.
-            Some energy is lost as heat while a power station converts battery power to AC or USB, so the calculator multiplies capacity by {EFF}, the figure Jackery and Anker both use.
+            Some energy is lost as heat while a power station converts battery power to AC or USB, so the calculator multiplies capacity by {EFF}, the figure Jackery and Anker both use. Independent tests have measured less — a reviewer got 75% through AC and 86% through 12 V from a Jackery Explorer 240 v2, and another 1,260 Wh unit gave 62% (AC) and 53% (12 V) — so pick 75% in the calculator for a cautious estimate.
             A 1,000 Wh power station running a {nf(applianceW(preset('electric-blanket'), false))} W electric blanket lasts about 1,000 × {EFF} ÷ 60 ≈ <strong>{dur(hours(1000, 'electric-blanket'))}</strong>, and a 12 V compressor fridge averaging {nf(preset('compressor-fridge').w * preset('compressor-fridge').duty, 1)} W runs about <strong>{dur(hours(1000, 'compressor-fridge'))}</strong>.
             Power banks rated in mAh convert with <code>mAh ÷ 1000 × 3.7 V</code>; 12 V batteries rated in Ah use <code>Ah × 12 V</code> times the usable share for that chemistry.
           </p>
@@ -122,7 +124,7 @@ export default function CampingReference({ locale }: { locale: string }) {
             <li><strong>LiFePO4 (lithium iron phosphate)</strong>: nearly all of the rated capacity ({USABLE.lifepo4 * 100}%) is usable, per Dometic. Most portable power stations use it.</li>
             <li><strong>Lead-acid / AGM deep cycle</strong>: use only about half ({USABLE.leadAcid * 100}%) to protect battery life (Dometic 50%, Trojan recommends 20–50%). If you don’t know the type, the calculator also assumes 50%.</li>
             <li><strong>Cold weather</strong>: a LiFePO4 module test lost about 15% at 14°F (-10°C) and about 35% at -4°F (-20°C) (MDPI Batteries, 2025). Keep the battery inside the tent or an insulated bag.</li>
-            <li><strong>EV vehicle-to-load</strong>: Hyundai lists the Ioniq 5 and 6 at 3.6 kVA on 230 V but 1.9 kVA on 120 V outlets, so the calculator warns above {nf(V2L_MAX_W.en)} W on the English page. A 77.4 kWh car running a 150 W heated pad for 8 hours uses about {nf(evMatWh / 1000, 2)} kWh, or {nf((evMatWh / 77400) * 100, 1)}% of the pack (vehicle standby draw not included).</li>
+            <li><strong>EV vehicle-to-load</strong>: Hyundai lists the Ioniq 5 and 6 at 3.6 kVA on 230 V but 1.9 kVA on 120 V outlets, so the calculator warns above {nf(V2L_MAX_W.en)} W on the English page. A 77.4 kWh car running a {matW} W heated pad for 8 hours uses about {nf(evMatWh / 1000, 2)} kWh, or {nf((evMatWh / 77400) * 100, 1)}% of the pack (vehicle standby draw not included).</li>
             <li><strong>Fridge per day</strong>: 45 W × 30% × 24 h = {nf(fridgeDay * EFF)} Wh, or about {nf(fridgeDay)} Wh from the battery after conversion losses.</li>
           </>
         )}
