@@ -3,7 +3,8 @@ import { visitDaily, visitTop, type TopRow } from '@/lib/admin/data';
 import { setupStatus } from '@/lib/admin/db';
 import { PageHead, SetupGuide, fmt } from '../ui';
 import BarChart from '../BarChart';
-import { pageName } from '../pageName';
+import { eventName, pageName, toolName } from '../pageName';
+import { toolSlug } from '@/lib/track';
 import s from '../../admin.module.css';
 
 const RANGES = [7, 30, 90] as const;
@@ -12,14 +13,15 @@ const COUNTRY: Record<string, string> = { KR: '한국', US: '미국', JP: '일�
 export default async function Stats({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
   const d = Number((await searchParams).d);
   const days = (RANGES as readonly number[]).includes(d) ? d : 30;
-  const [daily, pages, refs, countries, devices, locales, events] = await Promise.all([
+  const [daily, pages, refs, countries, devices, locales, events, allPages] = await Promise.all([
     visitDaily(days),
     visitTop(days, 'path', 30),
     visitTop(days, 'referrer', 15),
     visitTop(days, 'country', 12),
     visitTop(days, 'device', 5),
     visitTop(days, 'locale', 5),
-    visitTop(days, 'event', 20),
+    visitTop(days, 'event', 500),
+    visitTop(days, 'path', 500),
   ]);
 
   if (!daily.ok) {
@@ -67,9 +69,11 @@ export default async function Stats({ searchParams }: { searchParams: Promise<{ 
         <div className={s.stack}>
           <TopTable title="유입 경로 (외부 사이트)" res={refs} label={(k) => (k === '(direct)' ? '직접 방문·앱·북마크' : k)} />
           <TopTable title="국가" res={countries} label={(k) => `${COUNTRY[k] ?? k} (${k})`} />
-          <TopTable title="버튼 이벤트" res={events} label={(k) => k} empty="아직 이벤트가 없습니다 (사진 올리기·이미지 저장 등)." />
+          <TopTable title="버튼 이벤트" res={events.ok ? { ok: true, data: events.data.slice(0, 20) } : events} label={eventName} empty="아직 이벤트가 없습니다 (입력·복사·다운로드 등)." />
         </div>
       </div>
+
+      <ToolUsage pages={allPages.ok ? allPages.data : []} events={events.ok ? events.data : []} />
     </>
   );
 }
@@ -114,6 +118,67 @@ function TopTable({ title, res, label, empty = '기록이 없습니다.' }: {
           </table>
         </div>
       ) : <p className={s.empty}>{empty}</p>}
+    </section>
+  );
+}
+
+const USE_ACTIONS = ['copy', 'download', 'share'] as const;
+
+/**
+ * 도구별 실제 사용 — 방문자 중 도구에서 입력·버튼·파일 올리기를 한 사람의 비율.
+ * 방문자는 ko·en 페이지를 더한 값, 사용·복사 등은 "그 동작을 한 방문"의 방문자 수.
+ */
+function ToolUsage({ pages, events }: { pages: TopRow[]; events: TopRow[] }) {
+  const rows = new Map<string, { visitors: number; use: number; copy: number; download: number; share: number }>();
+  const row = (slug: string) => {
+    let r = rows.get(slug);
+    if (!r) rows.set(slug, (r = { visitors: 0, use: 0, copy: 0, download: 0, share: 0 }));
+    return r;
+  };
+  for (const p of pages) {
+    const slug = toolSlug(p.key);
+    if (slug) row(slug).visitors += p.visitors;
+  }
+  for (const e of events) {
+    const [slug, action] = e.key.split(':');
+    if (action === 'use' || (USE_ACTIONS as readonly string[]).includes(action)) {
+      row(slug)[action as 'use' | (typeof USE_ACTIONS)[number]] += e.visitors;
+    }
+  }
+  const list = [...rows.entries()].filter(([, r]) => r.visitors > 0).sort((a, b) => b[1].visitors - a[1].visitors || b[1].use - a[1].use).slice(0, 40);
+  const anyUse = events.some((e) => e.key.endsWith(':use'));
+
+  return (
+    <section className={s.card} style={{ marginTop: '1rem' }}>
+      <div className={s.cardHead}>
+        <h2 className={s.cardTitle}>도구별 실제 사용</h2>
+        <span className={s.cardNote}>사용 = 도구에서 값을 넣거나 버튼·파일을 쓴 방문자 · 2026-12-10 배포 이후부터 기록</span>
+      </div>
+      {list.length && anyUse ? (
+        <div className={s.tableWrap}>
+          <table className={s.table}>
+            <thead>
+              <tr>
+                <th>도구</th><th className={s.num}>방문자</th><th className={s.num}>사용</th><th className={s.num}>사용률</th>
+                <th className={s.num}>복사</th><th className={s.num}>다운로드</th><th className={s.num}>공유</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map(([slug, r]) => (
+                <tr key={slug}>
+                  <td>{toolName(slug)}</td>
+                  <td className={s.num}>{fmt(r.visitors)}</td>
+                  <td className={s.num}>{fmt(r.use)}</td>
+                  <td className={s.num}>{r.visitors ? `${Math.min(100, Math.round((r.use / r.visitors) * 100))}%` : '–'}</td>
+                  <td className={s.num}>{r.copy ? fmt(r.copy) : '–'}</td>
+                  <td className={s.num}>{r.download ? fmt(r.download) : '–'}</td>
+                  <td className={s.num}>{r.share ? fmt(r.share) : '–'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <p className={s.empty}>아직 사용 기록이 없습니다. 도구에서 값을 넣거나 복사·다운로드하면 여기에 쌓입니다.</p>}
     </section>
   );
 }

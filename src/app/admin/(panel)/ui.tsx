@@ -55,13 +55,28 @@ export function AlertList({ alerts, empty = '지금 처리할 알림이 없습�
 export const fmt = (n: number) => n.toLocaleString('ko-KR');
 export const pct = (n: number, d = 1) => `${(n * 100).toFixed(d)}%`;
 
-/** 증감 표시 (이전 값이 0이면 생략) */
-export function Delta({ cur, prev, invert = false }: { cur: number; prev: number; invert?: boolean }) {
+/** 증감 표시 (이전 값이 0이면 생략) — 화살표는 숫자 방향, 색은 좋고 나쁨 */
+export function Delta({ cur, prev }: { cur: number; prev: number }) {
   if (!prev) return null;
   const r = (cur - prev) / prev;
-  const good = invert ? r < 0 : r > 0;
   if (Math.abs(r) < 0.005) return <span className={s.statSub}>변화 없음</span>;
-  return <span className={good ? s.up : s.down}>{r > 0 ? '▲' : '▼'} {Math.abs(r * 100).toFixed(0)}%</span>;
+  return <span className={r > 0 ? s.up : s.down}>{r > 0 ? '▲' : '▼'} {Math.abs(r * 100).toFixed(0)}%</span>;
+}
+
+/**
+ * 검색 순위 변화 — 숫자가 작을수록 좋은 값이라 %·▲ 로 보이면 헷갈린다
+ * (10.2 → 13.9 가 "▲ 36%" 빨강으로 보여 개선으로 읽혔음). 순위 칸 수와 말로 적는다.
+ */
+export function RankDelta({ cur, prev }: { cur: number; prev: number }) {
+  if (!prev || !cur) return null;
+  const d = cur - prev;
+  if (Math.abs(d) < 0.05) return <span className={s.statSub}>변화 없음</span>;
+  const better = d < 0;
+  return (
+    <span className={better ? s.up : s.down}>
+      {better ? '▲' : '▼'} {Math.abs(d).toFixed(1)}위 {better ? '올라감' : '내려감'}
+    </span>
+  );
 }
 
 /** 아직 설정이 안 된 항목 안내 */

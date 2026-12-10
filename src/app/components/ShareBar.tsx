@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useLocale } from 'next-intl';
 import { MessageCircle, Instagram, Send, Link2 } from 'lucide-react';
 import SupportNote from './SupportNote';
+import { trackToolAction } from '@/lib/track';
 
 const LABELS = {
   ko: { heading: '이 도구를 친구에게 공유하기', kakao: '카카오톡', insta: '인스타그램', tele: '텔레그램', copy: 'URL 복사', copied: '링크가 복사되었습니다!' },
@@ -24,6 +25,7 @@ export default function ShareBar({ title, description }: ShareBarProps) {
   const handleShare = async (platform: 'kakao' | 'insta' | 'tele' | 'copy') => {
     const url = getUrl();
     const shareText = `${title} - theutilhub.com`;
+    trackToolAction('share');
 
     if (platform === 'copy') {
       try {
@@ -84,7 +86,7 @@ export default function ShareBar({ title, description }: ShareBarProps) {
   });
 
   return (
-    <section style={{ 
+    <section data-track-ignore style={{ 
       marginTop: '2.5rem', 
       marginBottom: '3rem',
       display: 'flex',

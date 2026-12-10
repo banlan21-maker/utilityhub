@@ -1,5 +1,5 @@
 import { gscReport, type GscRow } from '@/lib/admin/gsc';
-import { Delta, PageHead, fmt, pct } from '../ui';
+import { Delta, PageHead, RankDelta, fmt, pct } from '../ui';
 import BarChart from '../BarChart';
 import { pageName } from '../pageName';
 import s from '../../admin.module.css';
@@ -38,7 +38,7 @@ export default async function SearchPerf() {
         <Tile label="클릭" value={fmt(r.totals.clicks)} delta={<Delta cur={r.totals.clicks} prev={r.prev.clicks} />} prev={fmt(r.prev.clicks)} />
         <Tile label="노출" value={fmt(r.totals.impressions)} delta={<Delta cur={r.totals.impressions} prev={r.prev.impressions} />} prev={fmt(r.prev.impressions)} />
         <Tile label="CTR" value={pct(r.totals.ctr, 2)} delta={<Delta cur={r.totals.ctr} prev={r.prev.ctr} />} prev={pct(r.prev.ctr, 2)} />
-        <Tile label="평균 순위" value={r.totals.position.toFixed(1)} delta={<Delta cur={r.totals.position} prev={r.prev.position} invert />} prev={r.prev.position.toFixed(1)} />
+        <Tile label="평균 순위 (숫자가 작을수록 위)" value={`${r.totals.position.toFixed(1)}위`} delta={<RankDelta cur={r.totals.position} prev={r.prev.position} />} prev={`${r.prev.position.toFixed(1)}위`} />
       </div>
 
       {/* 클릭과 노출은 크기가 달라 축 하나에 겹치지 않고 따로 그린다 */}

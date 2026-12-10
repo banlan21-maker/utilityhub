@@ -8,7 +8,7 @@ export default function NavigationActions() {
   const router = useRouter();
 
   return (
-    <div style={{ 
+    <div data-track-ignore style={{ 
       display: 'flex', 
       gap: '0.75rem', 
       marginBottom: 'var(--section-gap)',

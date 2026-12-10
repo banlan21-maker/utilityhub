@@ -17,6 +17,24 @@ export function pageName(path: string): string {
   return url;
 }
 
+const bySlug = new Map(tools.map((t) => [t.slug, t.nameKo]));
+// 12-10 이전부터 있던 이벤트 이름의 앞부분 → 도구 주소
+const EVENT_ALIAS: Record<string, string> = { tile: 'tile-visualizer', ootd: 'color-coordinator' };
+const ACTION: Record<string, string> = {
+  use: '사용', copy: '복사', download: '다운로드', share: '공유', print: '인쇄',
+  save: '저장', 'photo-upload': '사진 올리기', 'tile-upload': '타일 사진 올리기',
+};
+
+/** 'paint-calc:copy' → '도장 계산기 · 복사' */
+export function eventName(key: string): string {
+  const [head, action = ''] = key.split(':');
+  const name = bySlug.get(EVENT_ALIAS[head] ?? head) ?? head;
+  return `${name} · ${ACTION[action] ?? action}`;
+}
+
+/** 도구 주소 → 이름 */
+export const toolName = (slug: string) => bySlug.get(slug) ?? slug;
+
 /** 지금 시각(ms)과 한국 날짜 'YYYY-MM-DD' — 서버에서 요청마다 계산 */
 export const nowMs = () => Date.now();
 export const kstToday = () => new Date(nowMs() + 9 * 3600_000).toISOString().slice(0, 10);

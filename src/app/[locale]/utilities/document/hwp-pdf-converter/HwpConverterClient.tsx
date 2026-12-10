@@ -11,6 +11,7 @@ import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType } from 'docx';
 import { saveAs } from 'file-saver';
+import { trackToolAction } from '@/lib/track';
 import { FileType } from 'lucide-react';
 import s from './hwp-pdf-converter.module.css';
 import { ui } from '@/app/components/ui';
@@ -222,10 +223,12 @@ export default function HwpConverterClient({ seo }: { seo?: React.ReactNode }) {
   };
 
   const downloadPdf = () => {
+    if (pdfBlob && file) trackToolAction('download');
     if (pdfBlob && file) saveAs(pdfBlob, `${sanitizeFileName(file.name)}.pdf`);
   };
 
   const downloadDocx = () => {
+    if (docxBlob && file) trackToolAction('download');
     if (docxBlob && file) saveAs(docxBlob, `${sanitizeFileName(file.name)}.docx`);
   };
 
