@@ -13,6 +13,7 @@ export interface ChangeEntry {
 }
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-10', type: 'new', href: '/utilities/utility/conduit-bend-calc', ko: '전선관 벤딩 계산기 — 오프셋·롤링 오프셋·3점/4점 새들·90° 세우기 표시 위치, 줄어듦·공제값, 그림과 작업 순서', en: 'Conduit Bending Calculator — offset, rolling offset, 3- and 4-point saddle and 90° stub marks with shrink, take-up, drawings and steps' },
   { date: '2026-12-10', type: 'update', href: '/utilities/utility/cable-tray-calc', ko: '케이블 트레이 가공 계산기 — 인치·피트 입력 추가(미국 규격 폭 6~36인치·레일 3~7인치), 치수는 1/16인치 분수와 mm 함께 표시', en: 'Cable Tray Bend Calculator — enter rise, run and tray size in inches and feet; cuts shown to the nearest 1/16″ with mm alongside' },
   { date: '2026-12-10', type: 'update', href: '/utilities/utility/wire-size-calc', ko: '전선 굵기 계산기 — 1.5~300sq 허용전류표(HFIX·CV·비닐, 단상·3상, 공사방법별), 굵기별 최대 차단기, 온도·회로 수 보정계수', en: 'Wire Size Calculator — Korean KEC ampacity tables by mm² size, max breaker per size and correction factors (Korean page)' },
   { date: '2026-12-10', type: 'update', href: '/utilities/utility/pyeong-calc', ko: '평수 계산기 — 1~100평 환산표, 아파트 평형별 공급·전용면적, 10,000평까지 에이커·헥타르, ㎡·ft² → 평 표', en: 'Pyeong Converter — 1–100 pyeong chart, Korean apartment sizes in usable sq ft, land up to 10,000 pyeong in acres' },

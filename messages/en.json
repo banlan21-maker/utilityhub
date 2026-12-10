@@ -144,6 +144,10 @@
       "title": "Metal Weight & Area Calculator",
       "desc": "Weight per metre, paint area and cost for 12 metal shapes with KS sizes including fillets; diagram marks t1 (web) and t2 (flange)."
     },
+    "conduit-bend-calc": {
+      "title": "Conduit Bending Calculator",
+      "desc": "Where to mark EMT for offsets, 3- and 4-point saddles and 90° stubs, with bender multipliers, shrink and take-up."
+    },
     "paint-calc": {
       "title": "Paint Calculator",
       "desc": "Dew point go/no-go from air, humidity and steel temperature, WFT/DFT conversion, paint coverage and cans, and two-part mixing ratios."

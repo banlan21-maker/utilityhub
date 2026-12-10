@@ -486,11 +486,13 @@ export const TOOL_RELATIONS: Record<string, string[]> = {
   ],
   'utilities/utility/wire-size-calc': [
     'utilities/utility/cable-tray-calc',
+    'utilities/utility/conduit-bend-calc',
     'utilities/dev/kec-grounding',
     'utilities/utility/piping-calc',
     'utilities/dev/resistor-calc',
   ],
   'utilities/utility/cable-tray-calc': [
+    'utilities/utility/conduit-bend-calc',
     'utilities/utility/wire-size-calc',
     'utilities/utility/piping-calc',
     'utilities/utility/metal-weight-calc',
@@ -501,6 +503,12 @@ export const TOOL_RELATIONS: Record<string, string[]> = {
     'utilities/utility/sling-angle-calc',
     'utilities/utility/piping-calc',
     'utilities/utility/concrete-calc',
+  ],
+  'utilities/utility/conduit-bend-calc': [
+    'utilities/utility/cable-tray-calc',
+    'utilities/utility/wire-size-calc',
+    'utilities/utility/elbow-offset',
+    'utilities/utility/piping-calc',
   ],
   'utilities/utility/paint-calc': [
     'utilities/utility/metal-weight-calc',

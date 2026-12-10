@@ -1,0 +1,93 @@
+/* 전선관 벤딩 계산기 — CSS 변수만 (다크모드는 변수가 알아서 바뀐다) */
+
+.container {
+  max-width: var(--tool-width);
+  margin: 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1rem 1rem 3rem;
+}
+
+.center { justify-content: center; }
+.tabs > button { gap: 0.4rem; }
+@media (max-width: 560px) {
+  .tabs { flex-wrap: wrap; }
+  .tabs > button { flex: 1 1 45%; }
+}
+.tab_num {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.3rem; height: 1.3rem; border-radius: 50%;
+  background: var(--surface-hover); color: var(--text-secondary);
+  font-size: 0.72rem; font-weight: 800;
+}
+
+.card { display: flex; flex-direction: column; gap: 1rem; }
+.card > h2 { margin-bottom: 0; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+@media (max-width: 640px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+
+.check { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.92rem; font-weight: 600; color: var(--text-primary); cursor: pointer; }
+.check input { width: 1.1rem; height: 1.1rem; accent-color: var(--color-primary); }
+
+.more > summary {
+  cursor: pointer; font-size: 0.88rem; font-weight: 700;
+  color: var(--color-primary); padding: 0.3rem 0;
+}
+.more[open] { display: flex; flex-direction: column; gap: 0.6rem; }
+
+/* 표시 위치 카드 — 현장에서 멀리서도 읽히게 크게 */
+.marks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.6rem; }
+.mark_card {
+  display: flex; flex-direction: column; gap: 0.2rem;
+  padding: 0.8rem 0.9rem; border-radius: 0.9rem;
+  background: var(--tint-violet-bg); border: 1px solid var(--tint-violet-border);
+}
+.mark_no { font-size: 1.05rem; font-weight: 900; color: var(--tint-violet-fg); }
+.mark_val { font-size: 1.6rem; font-weight: 900; color: var(--text-primary); line-height: 1.15; font-variant-numeric: tabular-nums; word-break: keep-all; }
+.mark_sub { font-size: 0.8rem; color: var(--text-secondary); line-height: 1.4; word-break: keep-all; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.6rem; }
+.stat { padding: 0.7rem 0.8rem; border-radius: 0.8rem; background: var(--surface-hover); }
+.stat_num { font-size: 1.15rem; font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.stat_label { margin-top: 0.15rem; font-size: 0.78rem; color: var(--text-secondary); word-break: keep-all; }
+
+.steps { border-top: 1px dashed var(--border); padding-top: 0.75rem; }
+.steps_title { margin: 0 0 0.4rem; font-size: 0.95rem; font-weight: 800; color: var(--text-primary); }
+.steps ol { margin: 0; padding-left: 1.3rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.steps li { font-size: 0.92rem; line-height: 1.6; color: var(--text-primary); word-break: keep-all; }
+
+.btn_row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+/* 그림 */
+.fig { margin: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.fig_title { font-size: 0.85rem; font-weight: 800; color: var(--text-secondary); }
+.fig_note { font-weight: 600; color: var(--text-muted); }
+.svg { width: 100%; height: auto; display: block; border-radius: 0.8rem; background: var(--surface-hover); }
+.pipe { fill: var(--surface); stroke: var(--text-secondary); stroke-width: 1.5; }
+.mark { stroke: var(--color-primary); stroke-width: 3; stroke-linecap: round; }
+.ext { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.dim { stroke: var(--text-secondary); stroke-width: 1.2; }
+.arrowhead { fill: var(--text-secondary); }
+.ground { stroke: var(--text-muted); stroke-width: 1.5; stroke-dasharray: 8 5; }
+.obstacle { fill: var(--tint-amber-bg); stroke: var(--tint-amber-border); stroke-width: 1.5; }
+.bent { fill: none; stroke: var(--text-secondary); stroke-width: 9; stroke-linejoin: round; stroke-linecap: round; }
+.t_small { font-size: 12px; font-weight: 700; fill: var(--text-secondary); }
+.t_mark { font-size: 15px; font-weight: 900; fill: var(--color-primary); }
+.t_dim { font-size: 13px; font-weight: 800; fill: var(--text-primary); }
+.t_align { font-weight: 600; fill: var(--text-secondary); }
+/* 글자 뒤에 배경색 테두리 — 점선·치수선과 겹쳐도 읽히게 */
+.t_dim, .t_small { paint-order: stroke; stroke: var(--surface-hover); stroke-width: 4px; stroke-linejoin: round; }
+/* 넓은 그림 / 휴대폰용 좁은 그림 중 하나만 */
+.narrow { display: none; }
+@media (max-width: 560px) {
+  .wide { display: none; }
+  .narrow { display: block; }
+  figure.narrow { display: flex; }
+  /* 좁은 그림은 화면에서 약 0.75배로 줄어 보이므로 글자를 키운다 */
+  .narrow .t_dim { font-size: 16px; }
+  .narrow .t_small { font-size: 14px; }
+  .narrow .t_mark { font-size: 18px; }
+}
