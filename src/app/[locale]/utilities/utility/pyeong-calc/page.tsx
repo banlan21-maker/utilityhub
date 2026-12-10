@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import PyeongCalcClient from './PyeongCalcClient';
 import SeoSection from '@/app/components/SeoSection';
 import { SEO } from './seo-content';
+import PyeongReference from './PyeongReference';
 
 const BASE = 'https://www.theutilhub.com';
 const PATH = '/utilities/utility/pyeong-calc';
@@ -15,10 +16,10 @@ export async function generateMetadata({
   const isKo = locale === 'ko';
   const title = isKo
     ? '평수 계산기 — 1평 = 3.3058㎡, ㎡↔평 변환·평형·평당가 | Utility Hub'
-    : 'Pyeong to m² Converter – 1 Pyeong = 3.3058 m² | Utility Hub';
+    : 'Pyeong to m² & Sq Ft Converter + Size Chart (1–100 Pyeong) | Utility Hub';
   const description = isKo
     ? '1평 = 3.3058㎡. ㎡와 평을 바로 변환하고, 전용면적이 몇 평형인지(84㎡ ≈ 34평형, 59㎡ ≈ 24평형) 아파트·주상복합·오피스텔 전용률로 계산합니다. 매매가로 평당 가격과 ㎡당 가격도 구합니다.'
-    : '1 pyeong = 3.3058 m² (35.58 ft²). Convert pyeong to square meters and square feet instantly — free, no sign-up. Includes Korean apartment size classes and price per pyeong.';
+    : 'How big is 20, 24, 25 or 34 pyeong? Convert pyeong to square meters and square feet, see a 1–100 pyeong chart, what Korean apartment sizes mean in usable sq ft, and land areas up to 10,000 pyeong in acres.';
   const canonical = `${BASE}/${locale}${PATH}`;
   return {
     title,
@@ -95,7 +96,7 @@ export default async function PyeongCalcPage({
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareSchema) }} />
       {/* 영문 FAQPage는 화면의 영어 FAQ와 같도록 SeoSection이 내보낸다 */}
       {locale === 'ko' && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />}
-      <PyeongCalcClient seo={<SeoSection ko={SEO.ko} en={SEO.en} />} />
+      <PyeongCalcClient seo={<><PyeongReference locale={locale} /><SeoSection ko={SEO.ko} en={SEO.en} /></>} />
     </>
   );
 }

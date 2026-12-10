@@ -112,12 +112,13 @@ export default function PyeongCalcClient({ seo }: { seo?: React.ReactNode }) {
           <table className={s.table}>
             <thead><tr><th scope="col">{isKo ? '평' : 'Pyeong'}</th><th scope="col">㎡</th><th scope="col">ft²</th></tr></thead>
             <tbody>
-              {[1, 10, 20, 24, 30, 33, 34].map(p => (
+              {[1, 10, 15, 20, 24, 25, 30, 34, 100].map(p => (
                 <tr key={p}><th scope="row" style={{ fontWeight: 600 }}>{p}{isKo ? '평' : ' pyeong'}</th><td>{fmt(toSqm(p), 2)} ㎡</td><td>{fmt(toSqm(p) * 10.7639104, 1)} ft²</td></tr>
               ))}
             </tbody>
           </table>
         </div>
+        <p className={s.hint}><a href="#pyeong-chart">{isKo ? '1~100평·넓은 면적·아파트 평형별 전용면적 전체 표 ↓' : 'Full chart: 1–100 pyeong, apartment sizes in usable sq ft, land up to 10,000 pyeong ↓'}</a></p>
       </section>
 
       <div className={`${ui.segmented} ${s.tabs}`} role="tablist" aria-label={isKo ? '계산 종류' : 'Calculator type'}>

@@ -23,6 +23,11 @@ export const SUPPORT_NEAR_JOINT_M = 0.6;
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
 
+/** V-컷 전체 폭 = 2 × 기준치수 × tan(θ/2). 90° 이상이면 기준치수 × 2 (계산기·기준표 공용) */
+export const vcutWidth = (refMm: number, deg: number) => (deg < 90 ? 2 * refMm * Math.tan(rad(deg / 2)) : 2 * refMm);
+/** 일자 절개를 접은 뒤 벌어지는 틈 = 2 × 기준치수 × sin(θ/2) */
+export const slitGap = (refMm: number, deg: number) => 2 * refMm * Math.sin(rad(deg / 2));
+
 export interface SegmentInput {
   direction: BendDirection;
   route: RouteKind;
@@ -78,10 +83,10 @@ export function calcSegment(i: SegmentInput): SegmentResult | null {
   const angleDeg = isVerticalRiser ? 90 : (Math.atan(rise / run) * 180) / Math.PI;
   const slopeLengthM = Math.hypot(rise, run);
   const refMm = i.direction === 'vertical' ? i.heightMm : i.widthMm;
-  const half = angleDeg < 90 ? refMm * Math.tan(rad(angleDeg / 2)) : refMm;
+  const half = vcutWidth(refMm, angleDeg) / 2;
 
   // 일자 절개는 잘라 내는 폭이 없고, 접으면 윗면의 두 끝이 θ 만큼 벌어진다 → 현의 길이 2·r·sin(θ/2)
-  const gap = 2 * refMm * Math.sin(rad(angleDeg / 2));
+  const gap = slitGap(refMm, angleDeg);
   const cut = (index: 1 | 2, kind: CutKind, innerRail?: 'toward' | 'away'): BendCut => (kind === 'slit'
     ? { index, kind, innerRail, halfMm: gap / 2, fullMm: gap, depthMm: refMm }
     : { index, kind, innerRail, halfMm: half, fullMm: half * 2, depthMm: refMm });

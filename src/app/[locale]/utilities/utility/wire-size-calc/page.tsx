@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import WireSizeCalcClient from './WireSizeCalcClient';
 import SeoSection from '@/app/components/SeoSection';
 import { SEO } from './seo-content';
+import WireReference from './WireReference';
 
 const BASE = 'https://www.theutilhub.com';
 const PATH = '/utilities/utility/wire-size-calc';
@@ -14,10 +15,10 @@ export async function generateMetadata({
   const { locale } = await params;
   const isKo = locale === 'ko';
   const title = isKo
-    ? '전선 굵기 계산기 — KEC 허용전류·전압강하·차단기 (SQ 산정) | Utility Hub'
+    ? '전선 굵기 계산기·허용전류표 — sq별 KEC 허용전류·전압강하·차단기 | Utility Hub'
     : 'Wire Size Calculator: AWG & mm², Ampacity, Voltage Drop | Utility Hub';
   const description = isKo
-    ? '부하전류와 배선 거리, HFIX·CV 전선과 공사방법(전선관·트레이 등)을 넣으면 KEC 허용전류 표, 온도·회로 수 보정, 차단기 정격, KEC 232.3.9 전압강하 한도를 모두 만족하는 전선 굵기(㎟)를 계산합니다.'
+    ? '1.5~300sq HFIX·CV·비닐전선 허용전류표(단상·3상, 전선관·직접 고정·트레이)와 굵기별 차단기, 온도·회로 수 보정계수. 부하전류와 거리를 넣으면 KEC 허용전류·전압강하를 모두 만족하는 전선 굵기를 계산합니다.'
     : 'Free wire gauge calculator: enter amps, volts and run length to get the copper AWG size per NEC Table 310.16 with derating, breaker size and voltage drop — or mm² sizing to IEC/KEC.';
   const canonical = `${BASE}/${locale}${PATH}`;
 
@@ -103,7 +104,7 @@ export default async function WireSizeCalcPage({
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareSchema) }} />
       {/* 영문 FAQPage는 화면의 영어 FAQ와 같도록 SeoSection이 내보낸다 */}
       {locale === 'ko' && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />}
-      <WireSizeCalcClient seo={<SeoSection ko={SEO.ko} en={SEO.en} />} />
+      <WireSizeCalcClient seo={<><WireReference locale={locale} /><SeoSection ko={SEO.ko} en={SEO.en} /></>} />
     </>
   );
 }

@@ -63,15 +63,15 @@ const TABLE: Record<Insulation, Record<2 | 3, Row[]>> = {
 };
 
 /** 표 B.52.14 — 기중 주위온도 보정 */
-const TEMP_FACTOR: Record<Insulation, Record<number, number>> = {
+export const TEMP_FACTOR: Record<Insulation, Record<number, number>> = {
   pvc: { 10: 1.22, 15: 1.17, 20: 1.12, 25: 1.06, 30: 1.0, 35: 0.94, 40: 0.87, 45: 0.79, 50: 0.71, 55: 0.61, 60: 0.5 },
   xlpe: { 10: 1.15, 15: 1.12, 20: 1.08, 25: 1.04, 30: 1.0, 35: 0.96, 40: 0.91, 45: 0.87, 50: 0.82, 55: 0.76, 60: 0.71 },
 };
 export const AMBIENT_TEMPS = [10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60] as const;
 
 /** 표 B.52.17 — 복수 회로 저감계수. 항목 1(묶음·전선관·매입), 항목 4(통풍형 트레이 1단) */
-const GROUP_BUNCHED: [number, number][] = [[1, 1], [2, 0.8], [3, 0.7], [4, 0.65], [5, 0.6], [6, 0.57], [7, 0.54], [8, 0.52], [9, 0.5], [12, 0.45], [16, 0.41], [20, 0.38]];
-const GROUP_TRAY: [number, number][] = [[1, 1], [2, 0.88], [3, 0.82], [4, 0.77], [5, 0.75], [6, 0.73], [7, 0.73], [8, 0.72], [9, 0.72]];
+export const GROUP_BUNCHED: [number, number][] = [[1, 1], [2, 0.8], [3, 0.7], [4, 0.65], [5, 0.6], [6, 0.57], [7, 0.54], [8, 0.52], [9, 0.5], [12, 0.45], [16, 0.41], [20, 0.38]];
+export const GROUP_TRAY: [number, number][] = [[1, 1], [2, 0.88], [3, 0.82], [4, 0.77], [5, 0.75], [6, 0.73], [7, 0.73], [8, 0.72], [9, 0.72]];
 
 function groupFactor(method: Method, circuits: number): number {
   const table = method === 'E' ? GROUP_TRAY : GROUP_BUNCHED;
