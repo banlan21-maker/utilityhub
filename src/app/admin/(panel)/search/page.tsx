@@ -1,10 +1,10 @@
-import { gscReport, type GscRow } from '@/lib/admin/gsc';
+import { GSC_LIMITS, gscReport, type GscPageQuery, type GscRow } from '@/lib/admin/gsc';
 import { Delta, PageHead, RankDelta, fmt, pct } from '../ui';
 import BarChart from '../BarChart';
 import { pageName } from '../pageName';
 import s from '../../admin.module.css';
 
-export default async function SearchPerf() {
+export default async function SearchPerf({ searchParams }: { searchParams: Promise<{ page?: string; q?: string }> }) {
   const res = await gscReport();
 
   if (!res.ok) {
@@ -28,12 +28,31 @@ export default async function SearchPerf() {
   }
 
   const r = res.data;
+  const params = await searchParams;
+  const page = typeof params.page === 'string' ? params.page : '';
+  const q = typeof params.q === 'string' ? params.q.trim() : '';
+  const topQueries = r.queries.slice(0, 100);
+  const capped = [
+    r.queries.length >= GSC_LIMITS.queries && '검색어',
+    r.pages.length >= GSC_LIMITS.pages && '페이지',
+    r.pageQueries.length >= GSC_LIMITS.pageQueries && '페이지×검색어',
+  ].filter(Boolean);
   return (
     <>
       <PageHead
         title="검색 성과"
         sub={`${r.range.start} ~ ${r.range.end} (직전 28일 ${r.range.prevStart} ~ ${r.range.prevEnd}와 비교) · ${r.site} · 6시간마다 새로 읽음`}
       />
+      <div className={s.cardHead} style={{ flexWrap: 'wrap', justifyContent: 'flex-start' }}>
+        <span className={s.cardNote}>CSV 다운로드</span>
+        <a className={s.btn} download href="/admin/search/csv?type=queries">검색어 전체</a>
+        <a className={s.btn} download href="/admin/search/csv?type=pages">페이지 전체</a>
+        <a className={s.btn} download href="/admin/search/csv?type=page-queries">페이지×검색어 전체</a>
+        <span className={s.cardNote}>
+          구글에서 받아 오는 최대치: 검색어 {fmt(GSC_LIMITS.queries)}개 · 페이지 {fmt(GSC_LIMITS.pages)}개 · 페이지×검색어 {fmt(GSC_LIMITS.pageQueries)}행
+          {capped.length > 0 && ` — ${capped.join('·')}는 최대치에 닿아 일부만 들어 있습니다`}
+        </span>
+      </div>
       <div className={`${s.grid} ${s.cols4}`} style={{ marginBottom: '1rem' }}>
         <Tile label="클릭" value={fmt(r.totals.clicks)} delta={<Delta cur={r.totals.clicks} prev={r.prev.clicks} />} prev={fmt(r.prev.clicks)} />
         <Tile label="노출" value={fmt(r.totals.impressions)} delta={<Delta cur={r.totals.impressions} prev={r.prev.impressions} />} prev={fmt(r.prev.impressions)} />
@@ -61,14 +80,19 @@ export default async function SearchPerf() {
         <Rows rows={r.lowCtr} kind="page" empty="해당하는 페이지가 없습니다." />
       </section>
 
+      <PageQueries rows={r.pageQueries} page={page} q={q} />
+
       <div className={`${s.grid} ${s.cols2}`}>
         <section className={s.card}>
           <div className={s.cardHead}><h2 className={s.cardTitle}>페이지별</h2></div>
           <Rows rows={r.pages.slice(0, 40)} kind="page" />
         </section>
         <section className={s.card}>
-          <div className={s.cardHead}><h2 className={s.cardTitle}>검색어별</h2></div>
-          <Rows rows={r.queries} kind="query" />
+          <div className={s.cardHead}>
+            <h2 className={s.cardTitle}>검색어별</h2>
+            <span className={s.cardNote}>전체 {fmt(r.queries.length)}개 중 {fmt(topQueries.length)}개 · 전체는 CSV</span>
+          </div>
+          <Rows rows={topQueries} kind="query" />
         </section>
       </div>
     </>
@@ -85,17 +109,64 @@ function Tile({ label, value, delta, prev }: { label: string; value: string; del
   );
 }
 
-function Rows({ rows, kind, empty = '데이터가 없습니다.' }: { rows: GscRow[]; kind: 'page' | 'query'; empty?: string }) {
+function PageQueries({ rows, page: pageParam, q }: { rows: GscPageQuery[]; page: string; q: string }) {
+  const pages = new Map<string, { count: number; impressions: number }>();
+  for (const row of rows) {
+    const stats = pages.get(row.page) ?? { count: 0, impressions: 0 };
+    stats.count++;
+    stats.impressions += row.impressions;
+    pages.set(row.page, stats);
+  }
+  const options = [...pages].sort(([, a], [, b]) => b.impressions - a.impressions);
+  // 목록에 없는 주소(오래된 북마크 등)는 고르지 않은 것으로 본다
+  const page = pages.has(pageParam) ? pageParam : '';
+  // 한글 자모가 풀어진(NFD) 입력도 맞도록 정규화
+  const norm = (t: string) => t.normalize('NFC').toLowerCase();
+  const term = norm(q);
+  const matches = page || term
+    ? rows.filter((row) => (!page || row.page === page) && norm(row.query).includes(term))
+    : [];
+  const visible = page ? matches : matches.slice(0, 300);
+
+  return (
+    <section className={s.card} style={{ marginBottom: '1rem' }}>
+      <div className={s.cardHead}>
+        <h2 className={s.cardTitle}>페이지별 검색어</h2>
+        {(page || q) && <span className={s.cardNote}>
+          결과 {fmt(matches.length)}행{visible.length < matches.length && ' 중 상위 300행 표시'}
+        </span>}
+      </div>
+      <form method="get" className={s.cardHead} style={{ flexWrap: 'wrap' }}>
+        <select className={s.input} style={{ flex: '2 1 16rem', minWidth: 0 }} name="page" aria-label="페이지" defaultValue={page}>
+          <option value="">전체/선택 안 함</option>
+          {options.map(([url, stats]) => (
+            <option key={url} value={url}>{pageName(url)} (검색어 {fmt(stats.count)}개)</option>
+          ))}
+        </select>
+        <input className={s.input} style={{ flex: '1 1 12rem', minWidth: 0 }} name="q" aria-label="검색어 포함" placeholder="검색어 포함" defaultValue={q} />
+        <button className={s.btn} type="submit">보기</button>
+      </form>
+      {page || q
+        ? <Rows rows={visible.map((row) => ({ ...row, key: row.query }))} kind="query" showPage={!page} empty="일치하는 검색어가 없습니다." />
+        : <p className={s.empty}>페이지를 고르거나 검색어를 입력하세요.</p>}
+    </section>
+  );
+}
+
+function Rows({ rows, kind, showPage, empty = '데이터가 없습니다.' }: {
+  rows: (GscRow & { page?: string })[]; kind: 'page' | 'query'; showPage?: boolean; empty?: string;
+}) {
   if (!rows.length) return <p className={s.empty}>{empty}</p>;
   return (
     <div className={s.tableWrap}>
       <table className={s.table}>
         <thead>
-          <tr><th>{kind === 'page' ? '페이지' : '검색어'}</th><th className={s.num}>클릭</th><th className={s.num}>노출</th><th className={s.num}>CTR</th><th className={s.num}>순위</th></tr>
+          <tr>{showPage && <th>페이지</th>}<th>{kind === 'page' ? '페이지' : '검색어'}</th><th className={s.num}>클릭</th><th className={s.num}>노출</th><th className={s.num}>CTR</th><th className={s.num}>순위</th></tr>
         </thead>
         <tbody>
           {rows.map((x) => (
-            <tr key={x.key}>
+            <tr key={JSON.stringify([x.page, x.key])}>
+              {showPage && <td>{x.page && <a href={x.page} target="_blank" rel="noreferrer" title={x.page}>{pageName(x.page)}</a>}</td>}
               <td>
                 {kind === 'page'
                   ? <a href={x.key} target="_blank" rel="noreferrer" title={x.key}>{pageName(x.key)}</a>

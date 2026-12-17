@@ -7,6 +7,9 @@ import { unstable_cache } from 'next/cache';
 interface ServiceAccount { client_email: string; private_key: string; token_uri?: string }
 export interface GscRow { key: string; clicks: number; impressions: number; ctr: number; position: number }
 export interface GscTotals { clicks: number; impressions: number; ctr: number; position: number }
+export interface GscPageQuery extends GscTotals { page: string; query: string }
+/** 한 번에 받아 오는 최대 행 수 — 화면·CSV 안내에도 쓴다 */
+export const GSC_LIMITS = { pages: 1000, queries: 1000, pageQueries: 5000 } as const;
 export interface GscReport {
   site: string;
   range: { start: string; end: string; prevStart: string; prevEnd: string };
@@ -15,6 +18,7 @@ export interface GscReport {
   daily: { date: string; clicks: number; impressions: number }[];
   pages: GscRow[];
   queries: GscRow[];
+  pageQueries: GscPageQuery[];
   /** 노출은 많은데 클릭률이 낮은 페이지 — 제목·설명 개선 후보 */
   lowCtr: GscRow[];
   fetchedAt: string;
@@ -76,10 +80,15 @@ async function query(token: string, site: string, body: object) {
 }
 
 const day = (offset: number) => new Date(Date.now() + 9 * 3600_000 - offset * 86400_000).toISOString().slice(0, 10);
+// 캐시 항목 크기(약 2MB 한도)를 줄이려고 소수 자리를 줄인다
+const round = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d;
 const toRow = (r: { keys?: string[]; clicks: number; impressions: number; ctr: number; position: number }): GscRow =>
-  ({ key: r.keys?.[0] ?? '', clicks: r.clicks, impressions: r.impressions, ctr: r.ctr, position: r.position });
+  ({ key: r.keys?.[0] ?? '', clicks: r.clicks, impressions: r.impressions, ctr: round(r.ctr, 5), position: round(r.position, 2) });
 const totalsOf = (rows: { clicks: number; impressions: number; ctr: number; position: number }[]): GscTotals =>
   rows[0] ? { clicks: rows[0].clicks, impressions: rows[0].impressions, ctr: rows[0].ctr, position: rows[0].position } : { clicks: 0, impressions: 0, ctr: 0, position: 0 };
+
+const byPerformance = (a: GscTotals, b: GscTotals) => b.clicks - a.clicks || b.impressions - a.impressions;
+const byRow = (a: GscRow, b: GscRow) => byPerformance(a, b) || a.key.localeCompare(b.key, 'ko');
 
 async function buildReport(): Promise<GscReport> {
   const acc = readAccount();
@@ -89,14 +98,15 @@ async function buildReport(): Promise<GscReport> {
   // 검색 성과는 2~3일 늦게 집계되므로 3일 전까지 28일씩
   const range = { start: day(30), end: day(3), prevStart: day(58), prevEnd: day(31) };
   const cur = { startDate: range.start, endDate: range.end };
-  const [tot, prev, daily, pages, queries] = await Promise.all([
+  const [tot, prev, daily, pages, queries, pageQueries] = await Promise.all([
     query(token, site, cur),
     query(token, site, { startDate: range.prevStart, endDate: range.prevEnd }),
     query(token, site, { ...cur, dimensions: ['date'], rowLimit: 100 }),
-    query(token, site, { ...cur, dimensions: ['page'], rowLimit: 100 }),
-    query(token, site, { ...cur, dimensions: ['query'], rowLimit: 50 }),
+    query(token, site, { ...cur, dimensions: ['page'], rowLimit: GSC_LIMITS.pages }),
+    query(token, site, { ...cur, dimensions: ['query'], rowLimit: GSC_LIMITS.queries }),
+    query(token, site, { ...cur, dimensions: ['page', 'query'], rowLimit: GSC_LIMITS.pageQueries }),
   ]);
-  const pageRows = pages.map(toRow);
+  const pageRows = pages.map(toRow).sort(byRow);
   return {
     site,
     range,
@@ -104,14 +114,17 @@ async function buildReport(): Promise<GscReport> {
     prev: totalsOf(prev),
     daily: daily.map((r) => ({ date: r.keys?.[0] ?? '', clicks: r.clicks, impressions: r.impressions })),
     pages: pageRows,
-    queries: queries.map(toRow),
+    queries: queries.map(toRow).sort(byRow),
+    pageQueries: pageQueries.map(({ keys, clicks, impressions, ctr, position }) => ({
+      page: keys?.[0] ?? '', query: keys?.[1] ?? '', clicks, impressions, ctr: round(ctr, 5), position: round(position, 2),
+    })).sort((a, b) => byPerformance(a, b) || a.page.localeCompare(b.page, 'ko') || a.query.localeCompare(b.query, 'ko')),
     lowCtr: pageRows.filter((r) => r.impressions >= 100 && r.ctr < 0.01).sort((a, b) => b.impressions - a.impressions).slice(0, 15),
     fetchedAt: new Date().toISOString(),
   };
 }
 
 // 구글 할당량을 아끼려고 6시간 캐시
-const cached = unstable_cache(buildReport, ['gsc-report-v1'], { revalidate: 21600 });
+const cached = unstable_cache(buildReport, ['gsc-report-v2'], { revalidate: 21600 });
 
 export async function gscReport(): Promise<{ ok: true; data: GscReport } | { ok: false; error: string }> {
   if (!process.env.GSC_SERVICE_ACCOUNT) return { ok: false, error: 'not-configured' };
