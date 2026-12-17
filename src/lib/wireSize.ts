@@ -158,10 +158,10 @@ export const cmilToMm2 = (cm: number) => cm * 0.000506707;
 /** NEC 240.6(A) 표준 차단기 정격 */
 export const NEC_BREAKERS = [15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 110, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500, 600] as const;
 /** NEC 240.4(D) 소선 과전류 보호 상한 (구리) */
-const SMALL_CONDUCTOR_MAX: Record<string, number> = { '14': 15, '12': 20, '10': 30 };
+export const SMALL_CONDUCTOR_MAX: Record<string, number> = { '14': 15, '12': 20, '10': 30 };
 
 /** NEC 310.15(B)(1) 주위온도 보정 (30 °C 기준) — [상한 °C, 60 °C 열, 75 °C 열, 90 °C 열] */
-const NEC_TEMP: [number, number, number, number][] = [
+export const NEC_TEMP: [number, number, number, number][] = [
   [10, 1.29, 1.2, 1.15], [15, 1.22, 1.15, 1.12], [20, 1.15, 1.11, 1.08], [25, 1.08, 1.05, 1.04], [30, 1, 1, 1],
   [35, 0.91, 0.94, 0.96], [40, 0.82, 0.88, 0.91], [45, 0.71, 0.82, 0.87], [50, 0.58, 0.75, 0.82], [55, 0.41, 0.67, 0.76], [60, 0, 0.58, 0.71],
 ];

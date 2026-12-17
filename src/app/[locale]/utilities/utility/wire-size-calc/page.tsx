@@ -3,9 +3,11 @@ import WireSizeCalcClient from './WireSizeCalcClient';
 import SeoSection from '@/app/components/SeoSection';
 import { SEO } from './seo-content';
 import WireReference from './WireReference';
+import WireReferenceUS from './WireReferenceUS';
 
 const BASE = 'https://www.theutilhub.com';
 const PATH = '/utilities/utility/wire-size-calc';
+const EN_DESCRIPTION = 'Copper wire size calculator for single-phase and 3-phase circuits: AWG ampacity chart, breaker size, derating and voltage drop per NEC 2023, plus mm² sizing.';
 
 export async function generateMetadata({
   params,
@@ -16,10 +18,10 @@ export async function generateMetadata({
   const isKo = locale === 'ko';
   const title = isKo
     ? '전선 굵기 계산기·허용전류표 — sq별 KEC 허용전류·전압강하·차단기 | Utility Hub'
-    : 'Wire Size Calculator: AWG & mm², Ampacity, Voltage Drop | Utility Hub';
+    : '3 Phase Wire Size Calculator & AWG Ampacity Chart | Utility Hub';
   const description = isKo
     ? '1.5~300sq HFIX·CV·비닐전선 허용전류표(단상·3상, 전선관·직접 고정·트레이)와 굵기별 차단기, 온도·회로 수 보정계수. 부하전류와 거리를 넣으면 KEC 허용전류·전압강하를 모두 만족하는 전선 굵기를 계산합니다.'
-    : 'Free wire gauge calculator: enter amps, volts and run length to get the copper AWG size per NEC Table 310.16 with derating, breaker size and voltage drop — or mm² sizing to IEC/KEC.';
+    : EN_DESCRIPTION;
   const canonical = `${BASE}/${locale}${PATH}`;
 
   return {
@@ -58,7 +60,7 @@ const SCHEMA_TEXT = {
   },
   en: {
     name: 'Wire Size Calculator — AWG (NEC) & mm² (IEC)',
-    description: 'Free copper wire size calculator: AWG sizing to NEC Table 310.16 with temperature and conductor-count derating, breaker sizing and voltage drop, plus mm² sizing to IEC 60364-5-52 and KEC.',
+    description: EN_DESCRIPTION,
     faqs: [
       { q: 'Isn\'t the voltage drop rule 2 % feeder plus 2 % branch?', a: 'That was the old Korean wiring code. KEC 232.3.9 limits the total drop to 3 % lighting / 5 % other on an LV supply and 6 % / 8 % on an HV supply, plus 0.005 % per metre beyond 100 m (max 0.5 %).' },
       { q: 'Why does the installation method change the size?', a: 'Heat dissipation differs. A 2.5 mm² XLPE conductor (three loaded) carries 23 A in insulated-wall conduit, 28 A in conduit and 30 A clipped direct, reduced further by 0.91 at 40 °C and 0.8 for two grouped circuits.' },
@@ -104,7 +106,12 @@ export default async function WireSizeCalcPage({
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareSchema) }} />
       {/* 영문 FAQPage는 화면의 영어 FAQ와 같도록 SeoSection이 내보낸다 */}
       {locale === 'ko' && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />}
-      <WireSizeCalcClient seo={<><WireReference locale={locale} /><SeoSection ko={SEO.ko} en={SEO.en} /></>} />
+      <WireSizeCalcClient seo={
+        <>
+          {locale === 'en' ? <WireReferenceUS /> : <WireReference locale={locale} />}
+          <SeoSection ko={SEO.ko} en={SEO.en} />
+        </>
+      } />
     </>
   );
 }
