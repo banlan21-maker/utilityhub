@@ -1,0 +1,91 @@
+.sheet {
+  display: none;
+  --ct-cut: var(--text-primary);
+  --ct-cut-fill: var(--border);
+  --ct-slit: var(--primary-hover);
+  --ct-hinge: var(--text-secondary);
+  --ct-stroke: var(--text-secondary);
+  color-scheme: light;
+  color: var(--text-primary);
+  background: var(--surface);
+  font-size: 10pt;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+@page ct-sheet { margin: 11mm; }
+
+@media print {
+  :global(body[data-ct-print]) {
+    page: ct-sheet;
+    display: block;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+
+  :global(body[data-ct-print]) > :not(.sheet) {
+    display: none !important;
+  }
+
+  :global(body[data-ct-print]) > .sheet {
+    display: block;
+    break-inside: avoid;
+  }
+}
+
+.sheet :is(h2, h3, p, dl, dd) { margin: 0; }
+.sheet :is(section, table, tr, dl, svg) { break-inside: avoid; }
+.sheet header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1.5pt solid var(--text-primary);
+  padding-bottom: 2mm;
+}
+.sheet h2 { font-size: 17pt; }
+.sheet h3 { font-size: 11pt; margin: 4mm 0 1mm; }
+.sheet dt { color: var(--text-secondary); font-size: 9pt; }
+.sheet dd { font-weight: 700; }
+.inputs, .markings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2mm;
+  padding: 3mm 0;
+}
+.markings {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1pt solid var(--ct-stroke);
+  font-size: 13pt;
+}
+.warning {
+  border: 2pt solid var(--ct-cut);
+  padding: 2mm;
+  font-weight: 800;
+  font-size: 11pt;
+}
+.diagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 62mm;
+  margin: 2mm auto;
+}
+.sheet table { border-collapse: collapse; width: 100%; }
+.sheet th, .sheet td {
+  text-align: left;
+  border: 0.75pt solid var(--ct-stroke);
+  padding: 2mm;
+}
+.sheet b { white-space: nowrap; }
+.supports { display: flex; gap: 1mm 5mm; flex-wrap: wrap; }
+.supports dd, .supports dt { display: inline; }
+.supports dt { margin-right: 2mm; }
+.sheet .note {
+  border-top: 0.75pt solid var(--ct-stroke);
+  margin-top: 4mm;
+  padding-top: 2mm;
+  font-size: 9pt;
+}

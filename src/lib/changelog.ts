@@ -13,6 +13,7 @@ export interface ChangeEntry {
 }
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-17', type: 'update', href: '/utilities/utility/cable-tray-calc', ko: '케이블 트레이 가공 계산기 — 현장용 절단 치수표 인쇄(A4·레터 한 장): 입력값, 꺾임 두 곳 V-컷·일자 절개 치수, 마킹 간격, 전개도, 지지점', en: 'Cable Tray Bend Calculator — printable one-page cut sheet (A4/Letter) with inputs, both bend cuts, marking distance, flat pattern and supports' },
   { date: '2026-12-10', type: 'fix', href: '/utilities/lifestyle/camping-power-calc', ko: '캠핑 전력 계산기 — 전기장판 값을 소비자원 8개 제품 실측 평균(137W)으로, 변환 효율 75%(독립 측정) 선택 추가', en: 'Camping Power Calculator — heating pad now uses the measured 8-product average (137 W); optional 75% efficiency from independent tests' },
   { date: '2026-12-10', type: 'new', href: '/utilities/lifestyle/camping-power-calc', ko: '캠핑 전력 계산기 — 보조배터리·파워뱅크·전기차 V2L로 전기장판·캠핑 냉장고 몇 시간, 라벨 숫자만 넣으면 계산, 제품별 소비전력 근거표', en: 'Camping Power Calculator — power bank, power station and EV runtime for fridges, blankets and lights, with sourced appliance watts' },
   { date: '2026-12-10', type: 'fix', href: '/utilities/utility/conduit-bend-calc', ko: '전선관 벤딩 계산기 — 롤링 오프셋·백투백·4점 새들 작업 순서 문장 정리, 휴대폰 따옴표(″) 입력 인식, 휴대폰 그림 높이 글자 잘림 수정', en: 'Conduit Bending Calculator — clearer rolling offset, back-to-back and 4-point saddle steps, smart-quote inch input, phone drawing label fix' },

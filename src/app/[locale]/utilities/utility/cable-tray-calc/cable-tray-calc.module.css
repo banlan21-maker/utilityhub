@@ -274,7 +274,10 @@
 .source_note { font-size: 0.82rem; color: var(--text-muted); line-height: 1.6; margin: 0; }
 
 /* 복사 */
-.copy_btn { align-self: flex-start; }
+.result_actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+@media (max-width: 480px) {
+  .result_actions > button { flex: 1 1 9rem; }
+}
 .copy_msg { font-size: 0.9rem; color: var(--ct-support); margin: 0; font-weight: 600; }
 .copy_msg_fail { color: var(--ct-cut); }
 

@@ -1,8 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocale } from 'next-intl';
-import { Ruler, Copy } from 'lucide-react';
+import { Ruler, Copy, Printer } from 'lucide-react';
+import PrintSheet from './PrintSheet';
+import { segmentPrintData } from './trayPrint';
 import NavigationActions from '@/app/components/NavigationActions';
 import ToolHeader from '@/app/components/ToolHeader';
 import RelatedTools from '@/app/components/RelatedTools';
@@ -128,14 +131,28 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
     : toM(runIn);
   const inputReady = inputMode === 'preset' ? presetAngle !== null && rise > 0 : rise > 0 && runText.trim() !== '';
 
-  const seg = route && inputReady
-    ? calcSegment({ direction, route: route.route, widthMm: trayWidth, heightMm: trayHeight, riseM: rise, runM: run })
+  const segmentInput = route && inputReady
+    ? { direction, route: route.route, widthMm: trayWidth, heightMm: trayHeight, riseM: rise, runM: run }
     : null;
+  const seg = segmentInput && calcSegment(segmentInput);
   const elbow = seg ? nearestElbow(seg.angleDeg, rise) : null;
   const maxSpan = (parseFloat(maxSpanText) || 0) * (imp ? M_PER_FT : 1);
   const supports = seg && !seg.isVerticalRiser ? supportPositions(seg.slopeLengthM, maxSpan) : [];
   const bend = seg?.bends[direction === 'horizontal' ? 0 : activeBend];
   const names = routeKey ? BEND_NAMES[routeKey][isKo ? 'ko' : 'en'] : (['', ''] as [string, string]);
+
+  const [printTarget, setPrintTarget] = useState<HTMLElement | null>(null);
+  const printable = !!seg && seg.feasible && !seg.isVerticalRiser;
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setPrintTarget(document.body));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    if (!printable || !printTarget) return;
+    printTarget.setAttribute('data-ct-print', '');
+    return () => printTarget.removeAttribute('data-ct-print');
+  }, [printable, printTarget]);
 
   const lu = imp ? 'in' : 'm';
   const riseLabel = direction === 'vertical' ? (isKo ? `높이차 H (${lu})` : `Rise H (${lu})`) : (isKo ? `옆 이동 거리 D (${lu})` : `Offset D (${lu})`);
@@ -191,6 +208,26 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
   })[k];
 
   const cutName = (k: 'vcut' | 'slit') => k === 'vcut' ? (isKo ? 'V-컷' : 'V-cut') : (isKo ? '일자 절개' : 'Straight slit');
+
+  const printSheet = printable && printTarget && segmentInput && createPortal(
+    <PrintSheet
+      isKo={isKo}
+      data={segmentPrintData({
+        input: segmentInput, seg, supports, maxSpan, names, units, isKo,
+        routeLabel: routeKey ? routeName(routeKey) : '', cutName,
+        shortSegment: seg.markingAmm < SHORT_SEGMENT_MM,
+      })}
+      diagram={<SegmentOverview bends={seg.bends} names={names} angleDeg={seg.angleDeg}
+        markingAmm={seg.markingAmm} direction={direction} isKo={isKo} units={units} />}
+    />,
+    printTarget,
+  );
+  const printButton = (
+    <button type="button" className={`${ui.button} ${ui.secondary}`}
+      disabled={!printSheet} onClick={() => window.print()}>
+      <Printer size={16} aria-hidden /> {isKo ? '치수표 인쇄' : 'Print cut sheet'}
+    </button>
+  );
 
   const handleCopy = async () => {
     if (!seg || !routeKey) return;
@@ -558,9 +595,12 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
               : 'Basis: NEMA VE 2 Cable Tray Installation Guidelines 4.3.3–4.3.4 (supports within 600 mm of adjustable splice plates), 4.4.1 (elbow supports), 4.5 (field cutting and drilling). Korean codes (KEC, KCS 31 65 10) give no numeric tray span, so project and manufacturer specs take priority.'}
           </p>
 
-          <button type="button" className={`${ui.button} ${ui.primary} ${s.copy_btn}`} onClick={handleCopy}>
-            <Copy size={16} /> {isKo ? '전체 결과 복사' : 'Copy all results'}
-          </button>
+          <div className={s.result_actions}>
+            <button type="button" className={`${ui.button} ${ui.primary}`} onClick={handleCopy}>
+              <Copy size={16} /> {isKo ? '전체 결과 복사' : 'Copy all results'}
+            </button>
+            {!seg.isVerticalRiser && printButton}
+          </div>
           {copyMsg && <p className={`${s.copy_msg} ${copyMsg.startsWith('✓') ? '' : s.copy_msg_fail}`} role="status">{copyMsg}</p>}
         </section>
       )}
@@ -588,6 +628,7 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
       <ShareBar title={titleStr} description={descStr} />
       <RelatedTools toolId="utilities/utility/cable-tray-calc" />
       {seo}
+      {printSheet}
     </div>
   );
 }
