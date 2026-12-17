@@ -6,7 +6,7 @@ import { vcutWidth, slitGap, FIELD_BEND_MAX_DEG, SUPPORT_NEAR_JOINT_M } from '@/
 import r from '@/app/components/ToolReference.module.css';
 import { inchFrac as frac16, MM_PER_IN } from './trayUnits';
 
-const ANGLES = [15, 22.5, 30, 45, 60, 90];
+const VERTICAL_ANGLES = [15, 22.5, 30, 45, 60];
 const OFFSET_ANGLES = [15, 22.5, 30, 45, 60];
 const rad = (d: number) => (d * Math.PI) / 180;
 
@@ -19,6 +19,15 @@ export default function TrayReference({ locale }: { locale: string }) {
   const cell = (mm: number) => (ko ? (Math.round(mm * 10) / 10).toFixed(1) : `${(mm / MM_PER_IN).toFixed(2)} (${frac16(mm / MM_PER_IN)})`);
   const u = ko ? 'mm' : 'in';
   const deg = (a: number) => `${a}°`;
+
+  const verticalHeaders = VERTICAL_ANGLES.map(a => (
+    <th key={a} scope="col">
+      {deg(a)}
+      {a > FIELD_BEND_MAX_DEG && <><br /><small>{ko
+        ? `계산기 기준(${FIELD_BEND_MAX_DEG}°) 밖`
+        : `Above calculator limit (${FIELD_BEND_MAX_DEG}°)`}</small></>}
+    </th>
+  ));
 
   const ex = ko ? { h: 100, a: 30 } : { h: 4, a: 30 };
   const exV = vcutWidth(toMm(ex.h), ex.a);
@@ -56,9 +65,9 @@ export default function TrayReference({ locale }: { locale: string }) {
       <h3>{ko ? '상하 꺾임(오르막·내리막) — 측면 레일 V-컷 폭 (mm)' : 'Vertical bend (rise or drop): V-cut width in the side rails (in)'}</h3>
       <div className={r.table_wrap}>
         <table className={r.table}>
-          <caption>{ko ? 'V-컷 전체 폭 = 2 × 레일 높이 × tan(각도/2). 90°는 레일 높이의 2배.' : 'Full V-cut width = 2 × rail height × tan(angle/2), decimal inches with the nearest 1/16 in brackets. At 90° it is twice the rail height.'}</caption>
-          <thead><tr><th>{ko ? '레일 높이' : 'Rail height'}</th>{ANGLES.map(a => <th key={a}>{deg(a)}</th>)}</tr></thead>
-          <tbody>{rails.map(h => <tr key={h}><td>{h} {u}</td>{ANGLES.map(a => <td key={a}>{cell(vcutWidth(toMm(h), a))}</td>)}</tr>)}</tbody>
+          <caption>{ko ? 'V-컷 전체 폭 = 2 × 레일 높이 × tan(각도/2). 90°는 기성 수직 엘보(NEMA VE 2-2018 3.5.1.6 지지).' : 'Full V-cut width = 2 × rail height × tan(angle/2), decimal inches with the nearest 1/16 in brackets. For 90°, use a factory vertical elbow (supports per NEMA VE 2-2018 3.5.1.6).'}</caption>
+          <thead><tr><th>{ko ? '레일 높이' : 'Rail height'}</th>{verticalHeaders}</tr></thead>
+          <tbody>{rails.map(h => <tr key={h}><td>{h} {u}</td>{VERTICAL_ANGLES.map(a => <td key={a}>{cell(vcutWidth(toMm(h), a))}</td>)}</tr>)}</tbody>
         </table>
       </div>
 
@@ -66,8 +75,8 @@ export default function TrayReference({ locale }: { locale: string }) {
       <div className={r.table_wrap}>
         <table className={r.table}>
           <caption>{ko ? '틈 = 2 × 레일 높이 × sin(각도/2). 이 틈을 연결판으로 덮습니다. 같은 각도의 V-컷 폭보다 조금 작습니다.' : 'Gap = 2 × rail height × sin(angle/2), covered by the splice plate. Slightly smaller than the V-cut at the same angle.'}</caption>
-          <thead><tr><th>{ko ? '레일 높이' : 'Rail height'}</th>{ANGLES.map(a => <th key={a}>{deg(a)}</th>)}</tr></thead>
-          <tbody>{rails.map(h => <tr key={h}><td>{h} {u}</td>{ANGLES.map(a => <td key={a}>{cell(slitGap(toMm(h), a))}</td>)}</tr>)}</tbody>
+          <thead><tr><th>{ko ? '레일 높이' : 'Rail height'}</th>{verticalHeaders}</tr></thead>
+          <tbody>{rails.map(h => <tr key={h}><td>{h} {u}</td>{VERTICAL_ANGLES.map(a => <td key={a}>{cell(slitGap(toMm(h), a))}</td>)}</tr>)}</tbody>
         </table>
       </div>
 
@@ -75,7 +84,7 @@ export default function TrayReference({ locale }: { locale: string }) {
       <div className={r.table_wrap}>
         <table className={r.table}>
           <caption>{ko ? 'V-컷 전체 폭 = 2 × 트레이 폭 × tan(각도/2). 안쪽 레일도 같은 폭만큼 잘라 냅니다.' : 'Full V-cut width = 2 × tray width × tan(angle/2). The inside rail is cut out over the same width.'}</caption>
-          <thead><tr><th>{ko ? '트레이 폭' : 'Tray width'}</th>{OFFSET_ANGLES.map(a => <th key={a}>{deg(a)}</th>)}</tr></thead>
+          <thead><tr><th>{ko ? '트레이 폭' : 'Tray width'}</th>{verticalHeaders}</tr></thead>
           <tbody>{widths.map(w => <tr key={w}><td>{w} {u}</td>{OFFSET_ANGLES.map(a => <td key={a}>{cell(vcutWidth(toMm(w), a))}</td>)}</tr>)}</tbody>
         </table>
       </div>

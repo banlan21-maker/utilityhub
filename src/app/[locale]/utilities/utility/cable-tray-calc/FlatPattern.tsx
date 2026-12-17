@@ -36,8 +36,8 @@ export function BendDetail({ bend, name, direction, isKo, units }: { bend: BendC
 
   const isSlit = bend.kind === 'slit';
   // V가 좁으면 양쪽 치수 글자가 붙어 버리므로 한 줄로 합쳐 표시한다.
-  // 인치 분수("1 1/16″")는 mm 숫자보다 길어서 글자 길이로 판단한다 (글자 하나 약 6px)
-  const narrow = halfPx < L(half).length * 6 + 4;
+  // 인치 분수("1 1/16″")는 mm 숫자보다 길어서 글자 길이로 판단한다 (치수 글자 14px 굵게 → 글자 하나 약 8.5px)
+  const narrow = halfPx < L(half).length * 8.5 + 6;
   const stockLabel = direction === 'vertical'
     ? (isKo ? `측면 레일 (높이 ${L(ref)})` : `Side rail (${L(ref)} high)`)
     : (isKo ? `바닥판 (폭 ${L(ref)})` : `Bottom (${L(ref)} wide)`);

@@ -93,7 +93,35 @@
 .preset_grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
 .preset_grid .preset_btn { min-height: var(--control-h); font-size: 1.15rem; }
 
-.example_btn { align-self: flex-start; }
+.example_btn { align-self: flex-start; max-width: 100%; white-space: normal; text-align: left; }
+
+.job_chips { padding-bottom: 1rem; border-bottom: 1px solid var(--border); }
+.job_chips button { flex: 1 1 auto; min-height: var(--control-h); }
+@media (max-width: 560px) {
+  .job_chips button { flex-basis: calc(50% - 0.5rem); white-space: normal; }
+}
+.fitting_list {
+  display: grid;
+  gap: 0.6rem;
+  line-height: 1.6;
+  margin: 0;
+  padding-left: 1.3rem;
+  color: var(--text-primary);
+}
+.fitting_list li::marker { color: var(--color-primary); }
+.single_dimensions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.5rem;
+}
+.single_dimensions strong {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.single_dimensions .cut_card:first-child strong { color: var(--color-primary); }
 
 .measure_svg { width: 100%; max-width: 360px; align-self: center; }
 .measure_svg text { font-size: 14px; fill: var(--text-primary); font-weight: 700; }

@@ -20,6 +20,7 @@ export const SEO: { ko: SeoContent; en: SeoContent } = {
           faqs: [
             { q: '오르막 구간인데 왜 한쪽은 V-컷이고 한쪽은 일자 절개인가요?', a: '상하 꺾임에서는 바닥판이 접히는 축이 됩니다. 오르막이 시작되는 곳은 레일 윗부분끼리 가까워지므로 겹치는 부분을 V자로 잘라내야 하고, 오르막이 끝나 다시 수평이 되는 곳은 레일 윗부분이 벌어지므로 일자로 절개한 뒤 벌어진 틈을 연결판으로 덮습니다. 내리막은 그 반대입니다.' },
             { q: 'V-컷 치수는 어떻게 계산하나요?', a: 'V-컷 한쪽 폭은 기준 치수 × tan(꺾임 각도 ÷ 2)입니다. 상하 꺾임은 측면 레일 높이, 좌우 꺾임은 트레이 폭이 기준 치수입니다. 예를 들어 레일 높이 100mm에서 30°로 꺾으면 한쪽 26.8mm, 전체 53.6mm를 레일 윗면에 표시하고 바닥판 쪽 한 점까지 V자로 자릅니다.' },
+            { q: '한 번 꺾기는 어떤 치수를 넣나요?', a: '수평으로 돌 때는 트레이 폭, 위아래로 꺾을 때는 레일 높이와 꺾임 각도를 넣습니다. 위로 꺾으면 V-컷 폭을, 아래로 꺾으면 일자 절개 후 벌어지는 틈을 기하 계산으로 구합니다. 45°는 이 계산기의 적용 상한입니다.' },
             { q: '볼트 구멍은 어디에 뚫나요?', a: '구멍 위치를 중심선에서 고정 치수로 정하지 않습니다. 꺾은 뒤 각도 조절형 연결판을 절단면에 맞춰 대고, 연결판 구멍을 형판 삼아 표시한 다음 기존 트레이 구멍과 같은 크기로 천공합니다(NEMA VE 2-2018 3.6.3). 절단·천공 부위는 버를 제거하고 아연 보수 도장을 합니다.' },
             { q: '행거(지지) 간격은 어떤 기준인가요?', a: '한국전기설비규정과 표준시방서에는 케이블트레이 지지 간격 수치가 따로 없어 설계도서와 제조사 허용 간격을 따릅니다. 이 계산기는 입력한 최대 간격과, 조절형 연결판 양쪽 600mm 이내에 지지점을 두라는 NEMA VE 2-2018(3.4.3~3.4.4) 권장을 함께 반영해 위치를 계산합니다. 기본값 1.5m는 국내 실무 관례값입니다.' },
           ],
@@ -42,6 +43,7 @@ export const SEO: { ko: SeoContent; en: SeoContent } = {
           faqs: [
             { q: 'Why is one bend a V-cut and the other a slit?', a: 'In a vertical bend the tray bottom is the fold axis. Where a rise starts, the top edges of the rails move together, so the overlapping material is removed with a V-cut. Where the rise ends and the tray levels out, the rails spread apart, so they are slit straight and the gap is covered with a splice plate. A drop is the reverse.' },
             { q: 'How is the V-cut size calculated?', a: 'Half width equals the reference dimension times tan(bend angle ÷ 2). The reference is the side rail height for vertical bends and the tray width for horizontal bends. For a 100 mm rail at 30°, mark 26.8 mm each side of center (53.6 mm total) on the rail top and cut down to a point at the bottom.' },
+            { q: 'Can I size a single bend without measuring the run?', a: 'Yes. Choose Single bend and enter the angle, up to 45° in this calculator. Use the tray width for a horizontal turn or the rail height for a vertical bend. For a downward bend, the result is the gap that opens after folding.' },
             { q: 'Where do the bolt holes go?', a: 'Not at a fixed distance from the centerline. After bending, clamp the adjustable splice plate against the cut ends, use its holes as a template, and drill to match the existing tray holes (NEMA VE 2-2018, 3.6.3). Deburr and touch up galvanizing on cut edges.' },
             { q: 'What is the support spacing based on?', a: 'Korean codes give no numeric cable tray span, so follow the project and manufacturer specification. The calculator combines your maximum span with the NEMA VE 2-2018 recommendation (3.4.3–3.4.4) to place a support within 600 mm of each side of an adjustable splice plate. The 1.5 m default is a common field value.' },
           ],

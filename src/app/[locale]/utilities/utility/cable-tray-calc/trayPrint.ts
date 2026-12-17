@@ -1,4 +1,4 @@
-import { FIELD_BEND_MAX_DEG, type SegmentInput, type SegmentResult } from '@/lib/cableTray';
+import { FIELD_BEND_MAX_DEG, SUPPORT_NEAR_JOINT_M, type SegmentInput, type SegmentResult, type SingleBendResult } from '@/lib/cableTray';
 import { ftIn, inchFrac, longText, MM_PER_IN, type TrayUnits } from './trayUnits';
 
 export type PrintJobKind = 'segment' | 'single-bend' | 'riser' | 'tee' | 'cross';
@@ -25,18 +25,72 @@ export type TrayPrintData = {
   warnings: string[];
 };
 
+/** 0보다 크지만 0.1 mm 로 반올림하면 0 이 되는 값은 '< 0.1 mm' (아주 작은 각도) */
+const mmText = (mm: number) => (mm > 0 && mm < 0.05 ? '< 0.1 mm' : `${mm.toFixed(1)} mm`);
+
 export function shortDimension(mm: number, units: TrayUnits) {
-  return units === 'metric' ? `${mm.toFixed(1)} mm` : inchFrac(mm / MM_PER_IN);
+  return units === 'metric' ? mmText(mm) : inchFrac(mm / MM_PER_IN);
 }
 
 /** 가공 치수(V-컷 폭·틈): 인치면 화면 카드처럼 mm 를 함께 — 1/16″ 아래로 작아 0″ 가 되는 경우도 읽히게 */
 export function cutDimension(mm: number, units: TrayUnits) {
-  return units === 'metric' ? `${mm.toFixed(1)} mm` : `${inchFrac(mm / MM_PER_IN)} (${mm.toFixed(1)} mm)`;
+  return units === 'metric' ? mmText(mm) : `${inchFrac(mm / MM_PER_IN)} (${mmText(mm)})`;
 }
 
 /** 규격 폭·높이: mm 는 정수, 인치는 1/16 분수 */
 function sizeLabel(mm: number, units: TrayUnits) {
   return units === 'metric' ? `${Math.round(mm)} mm` : inchFrac(mm / MM_PER_IN);
+}
+
+export function singleBendBasis(isKo: boolean) {
+  const mm = SUPPORT_NEAR_JOINT_M * 1000;
+  return isKo ? [
+    `연결판·지지: NEMA VE 2-2018 3.4.3–3.4.4 — 반경이 필요 없는 방향 전환은 조절형 연결판, 양쪽 ${mm}mm(2ft) 이내 지지`,
+    `절단 폭·틈: 기하 계산(표준에 공식 없음) · ${FIELD_BEND_MAX_DEG}°는 이 계산기의 적용 상한`,
+  ] : [
+    `Splices and supports: NEMA VE 2-2018 3.4.3–3.4.4 — Where no bend radius is required, use adjustable splice plates with a support within ${mm} mm (2 ft) on each side.`,
+    `Cut width and gap: Calculated from geometry. The standard gives no formula. This calculator limits single bends to ${FIELD_BEND_MAX_DEG}°.`,
+  ];
+}
+
+type SingleBendPrintOptions = {
+  result: Extract<SingleBendResult, { status: 'ok' }>;
+  routeLabel: string;
+  cutName: (kind: 'vcut' | 'slit') => string;
+  units: TrayUnits;
+  isKo: boolean;
+};
+
+export function singleBendPrintData({ result, routeLabel, cutName, units, isKo }: SingleBendPrintOptions): TrayPrintData {
+  const { bend, angleDeg, refMm } = result;
+  const horizontal = bend.innerRail === 'toward';
+  const note = horizontal
+    ? (isKo ? '꺾이는 쪽이 안쪽입니다. 바닥판 V-컷 폭만큼 안쪽 레일을 잘라 내고 바깥 레일은 접습니다.'
+      : 'The inside rail faces the turn. Remove the full V width from that rail and fold the outer rail.')
+    : (isKo ? '양쪽 측면 레일만 가공하고 바닥판은 자르지 않고 접습니다.'
+      : 'Cut both side rails. Leave the bottom intact for the fold.');
+  const cut = { id: '1', label: routeLabel, method: cutName(bend.kind), note, depthMm: bend.depthMm };
+  return {
+    kind: 'single-bend',
+    title: isKo ? '케이블 트레이 · 한 번 꺾기' : 'Cable tray · Single bend',
+    units,
+    inputs: [
+      { label: isKo ? '방향' : 'Direction', value: routeLabel },
+      { label: horizontal ? (isKo ? '트레이 폭 W' : 'Tray width W') : (isKo ? '레일 높이 H' : 'Rail height H'), value: cutDimension(refMm, units) },
+      { label: isKo ? '꺾임 각도' : 'Bend angle', value: `${angleDeg}°` },
+    ],
+    cuts: [bend.kind === 'slit'
+      ? { ...cut, openingGapMm: bend.fullMm }
+      : { ...cut, halfWidthMm: bend.halfMm, removalWidthMm: bend.fullMm }],
+    markings: [],
+    supports: [{
+      label: horizontal ? (isKo ? '수평 조절형 연결판' : 'Horizontal adjustable splice plate')
+        : (isKo ? '수직 조절형 연결판' : 'Vertical adjustable splice plate'),
+      value: isKo ? `양쪽 ${SUPPORT_NEAR_JOINT_M * 1000}mm(2ft) 이내 지지`
+        : `Support within ${SUPPORT_NEAR_JOINT_M * 1000} mm (2 ft) on each side`,
+    }],
+    warnings: [isKo ? '곡률 반경이 필요하면 기성 엘보를 검토하세요.' : 'If the bend needs a radius, consider a factory elbow.'],
+  };
 }
 
 type SegmentPrintOptions = {

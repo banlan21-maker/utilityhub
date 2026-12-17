@@ -56,6 +56,34 @@ export interface BendCut {
   depthMm: number;
 }
 
+export type SingleBendInput =
+  | { direction: 'horizontal'; widthMm: number; angleDeg: number }
+  | { direction: 'vertical'; turn: 'up' | 'down'; heightMm: number; angleDeg: number };
+
+export type SingleBendResult =
+  | { status: 'ok'; angleDeg: number; refMm: number; bend: BendCut }
+  | { status: 'factory-elbow'; angleDeg: number }
+  | { status: 'invalid'; reason: 'angle' | 'dimension' };
+
+function makeCut(refMm: number, angleDeg: number, index: BendCut['index'], kind: CutKind, innerRail?: BendCut['innerRail']): BendCut {
+  const fullMm = kind === 'slit' ? slitGap(refMm, angleDeg) : vcutWidth(refMm, angleDeg);
+  return { index, kind, innerRail, halfMm: fullMm / 2, fullMm, depthMm: refMm };
+}
+
+export function calcSingleBend(input: SingleBendInput): SingleBendResult {
+  const { angleDeg } = input;
+  const horizontal = input.direction === 'horizontal';
+  const refMm = horizontal ? input.widthMm : input.heightMm;
+  if (!Number.isFinite(angleDeg) || angleDeg <= 0) return { status: 'invalid', reason: 'angle' };
+  if (!Number.isFinite(refMm) || refMm <= 0) return { status: 'invalid', reason: 'dimension' };
+  if (angleDeg > FIELD_BEND_MAX_DEG) return { status: 'factory-elbow', angleDeg };
+
+  const bend = horizontal
+    ? makeCut(refMm, angleDeg, 1, 'vcut', 'toward')
+    : makeCut(refMm, angleDeg, 1, input.turn === 'up' ? 'vcut' : 'slit');
+  return { status: 'ok', angleDeg, refMm, bend };
+}
+
 export interface SegmentResult {
   angleDeg: number;
   isVerticalRiser: boolean;
@@ -84,13 +112,8 @@ export function calcSegment(i: SegmentInput): SegmentResult | null {
   const angleDeg = isVerticalRiser ? 90 : (Math.atan(rise / run) * 180) / Math.PI;
   const slopeLengthM = Math.hypot(rise, run);
   const refMm = i.direction === 'vertical' ? i.heightMm : i.widthMm;
-  const half = vcutWidth(refMm, angleDeg) / 2;
-
-  // 일자 절개는 잘라 내는 폭이 없고, 접으면 윗면의 두 끝이 θ 만큼 벌어진다 → 현의 길이 2·r·sin(θ/2)
-  const gap = slitGap(refMm, angleDeg);
-  const cut = (index: 1 | 2, kind: CutKind, innerRail?: 'toward' | 'away'): BendCut => (kind === 'slit'
-    ? { index, kind, innerRail, halfMm: gap / 2, fullMm: gap, depthMm: refMm }
-    : { index, kind, innerRail, halfMm: half, fullMm: half * 2, depthMm: refMm });
+  const cut = (index: 1 | 2, kind: CutKind, innerRail?: BendCut['innerRail']) =>
+    makeCut(refMm, angleDeg, index, kind, innerRail);
 
   let bends: [BendCut, BendCut];
   if (i.direction === 'vertical') {
@@ -111,7 +134,8 @@ export function calcSegment(i: SegmentInput): SegmentResult | null {
 
   // 상하 꺾임: V-컷이 사선 구간 쪽으로 half 만큼 들어오므로, 꺾임 사이가 그보다 짧으면 맞은편 꺾임을 넘어간다.
   // 좌우 꺾임은 A = 사선 길이 + half 라서 항상 여유가 있다.
-  const minMarkingMm = i.direction === 'vertical' && !isVerticalRiser ? half : 0;
+  const minMarkingMm = i.direction === 'vertical' && !isVerticalRiser
+    ? bends[i.route === 'down' ? 1 : 0].halfMm : 0;
   return {
     angleDeg,
     isVerticalRiser,
@@ -144,10 +168,14 @@ export function nearestElbow(angleDeg: number, riseM: number): ElbowOption {
  * 사선 구간(꺾임 ① → ②) 위 지지점 위치 (꺾임 ①에서 잰 거리, m).
  * 각 꺾임부에서 600 mm 이내에 하나씩, 그 사이는 maxSpan 이하 균등 배치.
  */
+/** 지지 간격 하한 (m) — 화면 입력칸 최소값(0.3 m · 0.3 ft)보다 작게 잡아 정상 입력은 막지 않고 폭주만 막는다 */
+export const MIN_SUPPORT_SPAN_M = 0.05;
+
 export function supportPositions(slopeLengthM: number, maxSpanM: number): number[] {
   const S = slopeLengthM;
   const near = SUPPORT_NEAR_JOINT_M;
-  if (S <= 0 || maxSpanM <= 0) return [];
+  // 1e-10 같은 값이면 배열이 수십억 칸이 되어 화면이 멈춘다 → 하한보다 짧은 간격은 계산하지 않는다
+  if (S <= 0 || !(maxSpanM >= MIN_SUPPORT_SPAN_M)) return [];
   if (S <= near * 2) return [S / 2];
   const inner = S - near * 2;
   const gaps = Math.max(1, Math.ceil(inner / maxSpanM - 1e-9));

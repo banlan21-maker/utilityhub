@@ -17,7 +17,7 @@
 @page ct-sheet { margin: 11mm; }
 
 @media print {
-  :global(body[data-ct-print]) {
+  :global(body[data-ct-print]):has(> .sheet) {
     page: ct-sheet;
     display: block;
     min-height: 0;
