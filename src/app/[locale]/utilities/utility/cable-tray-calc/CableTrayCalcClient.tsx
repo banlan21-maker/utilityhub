@@ -591,8 +591,8 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
           )}
           <p className={s.source_note}>
             {isKo
-              ? '근거: NEMA VE 2 케이블트레이 설치 지침 4.3.3~4.3.4(조절형 연결판 양쪽 600mm 이내 지지), 4.4.1(엘보 지지 위치), 4.5(현장 가공·천공). 한국전기설비규정(KEC)과 KCS 31 65 10에는 트레이 지지 간격 수치가 따로 없으므로 설계도서와 제조사 기준을 우선합니다.'
-              : 'Basis: NEMA VE 2 Cable Tray Installation Guidelines 4.3.3–4.3.4 (supports within 600 mm of adjustable splice plates), 4.4.1 (elbow supports), 4.5 (field cutting and drilling). Korean codes (KEC, KCS 31 65 10) give no numeric tray span, so project and manufacturer specs take priority.'}
+              ? '근거: NEMA VE 2-2018 케이블트레이 설치 지침 3.4.3~3.4.4(조절형 연결판 양쪽 600mm 이내 지지), 3.5.1.1·3.5.1.6(엘보 지지 위치), 3.6.2~3.6.4(현장 절단·천공·보수 도장). V-컷 폭·틈은 표준에 공식이 없어 기하 계산으로 구합니다. 한국전기설비규정(KEC)과 KCS 31 65 10에는 트레이 지지 간격 수치가 따로 없으므로 설계도서와 제조사 기준을 우선합니다.'
+              : 'Basis: NEMA VE 2-2018 Cable Tray Installation Guidelines 3.4.3–3.4.4 (supports within 600 mm of adjustable splice plates), 3.5.1.1 and 3.5.1.6 (elbow supports), 3.6.2–3.6.4 (field cutting, drilling and touch-up). The standard gives no formula for V-cut widths or slit gaps; they are computed from geometry. Korean codes (KEC, KCS 31 65 10) give no numeric tray span, so project and manufacturer specs take priority.'}
           </p>
 
           <div className={s.result_actions}>
@@ -614,13 +614,13 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
             'V-컷 폭 — 상하 꺾임은 측면 레일 높이 h, 좌우 꺾임은 트레이 폭 w를 기준으로 한쪽 폭 = 기준치수 × tan(θ/2), 전체 폭은 그 두 배입니다. 레일 100mm를 30°로 꺾으면 한쪽 26.8mm(전체 53.6mm), 45°면 한쪽 41.4mm(전체 82.8mm)입니다. 폭 300mm 트레이를 옆으로 30° 꺾으면 한쪽 80.4mm입니다.',
             '깊이와 방향 — V-컷 깊이는 기준치수 전체(레일 높이 또는 트레이 폭)이고, 꺾임 안쪽 면만 잘라냅니다. 바깥으로 벌어지는 쪽은 일자로 절개한 뒤 벌어진 틈을 연결판으로 덮습니다.',
             '마킹 간격 — 첫 꺾임과 둘째 꺾임 사이 바닥판 길이는 사선 길이 √(H² + L²)입니다. 좌우 오프셋은 V-컷으로 줄어드는 몫을 더해야 하며, 위 계산기가 자동으로 반영합니다.',
-            '고정과 지지 — 꺾은 부분은 조절형 연결판이나 볼트로 고정하고, NEMA VE 2에 따라 꺾임부·연결부 양쪽 600mm(2ft) 안에 지지대를 둡니다.',
+            '고정과 지지 — 꺾은 부분은 조절형 연결판이나 볼트로 고정하고, NEMA VE 2-2018(3.4.3~3.4.4)에 따라 꺾임부·연결부 양쪽 600mm(2ft) 안에 지지대를 둡니다.',
           ] : [
             'Find the angle — with rise H and run L, the bend angle is θ = atan(H ÷ L). Factory elbows come in 30°, 45°, 60° and 90°, so field bends of 45° or less are the practical range.',
             'Size the V-cut — for an up or down bend use the side-rail height h; for a horizontal bend use the tray width w. Half-width of the notch = reference × tan(θ/2), and the full notch is twice that. A 100 mm (4 in) rail bent 30° needs 26.8 mm each side (53.6 mm total); at 45° it is 41.4 mm each side (82.8 mm total). A 300 mm (12 in) wide tray offset 30° sideways needs 80.4 mm each side.',
             'Cut depth and side — cut the V the full depth of the reference (rail height or tray width) on the inside of the bend only. On the side that opens up, make a straight slit and cover the gap with a splice plate.',
             'Mark the distance — the bottom between the two bends equals the slope length √(H² + L²). For a horizontal offset, add back the length lost to the V-cuts; the calculator above does this automatically.',
-            'Fix and support — bolt the bend with adjustable splice plates and place supports within 600 mm (2 ft) of each bend and splice, as NEMA VE 2 recommends.',
+            'Fix and support — bolt the bend with adjustable splice plates and place supports within 600 mm (2 ft) of each bend and splice, as NEMA VE 2-2018 (3.4.3–3.4.4) recommends.',
           ]).map((x, i) => <li key={i}>{x}</li>)}
         </ol>
       </section>

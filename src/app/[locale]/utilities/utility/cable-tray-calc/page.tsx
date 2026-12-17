@@ -52,8 +52,8 @@ const SCHEMA_TEXT = {
     faqs: [
       { q: '오르막 구간인데 왜 한쪽은 V-컷이고 한쪽은 일자 절개인가요?', a: '상하 꺾임은 바닥판이 접히는 축이므로, 레일 윗부분이 가까워지는 오르막 시작점은 V-컷으로 겹치는 부분을 잘라내고, 레일이 벌어지는 오르막 끝점은 일자로 절개한 뒤 틈을 연결판으로 덮습니다. 내리막은 그 반대입니다.' },
       { q: 'V-컷 치수는 어떻게 계산하나요?', a: 'V-컷 한쪽 폭은 기준 치수 × tan(꺾임 각도 ÷ 2)입니다. 상하 꺾임은 측면 레일 높이, 좌우 꺾임은 트레이 폭이 기준이며, 레일 높이 100mm·30°면 한쪽 26.8mm입니다.' },
-      { q: '볼트 구멍은 어디에 뚫나요?', a: '꺾은 뒤 각도 조절형 연결판을 절단면에 맞춰 대고 연결판 구멍을 형판 삼아 천공합니다(NEMA VE 2 4.5.3). 구멍 크기는 기존 트레이 구멍과 맞춥니다.' },
-      { q: '행거(지지) 간격은 어떤 기준인가요?', a: '국내 규정에는 트레이 지지 간격 수치가 없어 설계도서·제조사 허용 간격을 따르며, 조절형 연결판 양쪽 600mm 이내에 지지점을 두라는 NEMA VE 2 권장을 반영합니다.' },
+      { q: '볼트 구멍은 어디에 뚫나요?', a: '꺾은 뒤 각도 조절형 연결판을 절단면에 맞춰 대고 연결판 구멍을 형판 삼아 천공합니다(NEMA VE 2-2018 3.6.3). 구멍 크기는 기존 트레이 구멍과 맞춥니다.' },
+      { q: '행거(지지) 간격은 어떤 기준인가요?', a: '국내 규정에는 트레이 지지 간격 수치가 없어 설계도서·제조사 허용 간격을 따르며, 조절형 연결판 양쪽 600mm 이내에 지지점을 두라는 NEMA VE 2-2018(3.4.3~3.4.4) 권장을 반영합니다.' },
     ],
   },
   en: {
@@ -62,8 +62,8 @@ const SCHEMA_TEXT = {
     faqs: [
       { q: 'Why is one bend a V-cut and the other a slit?', a: 'In a vertical bend the tray bottom is the fold axis. Where the rails close (start of a rise) the overlap is removed with a V-cut; where they open (end of a rise) they are slit straight and the gap is covered with a splice plate. A drop is the reverse.' },
       { q: 'How is the V-cut size calculated?', a: 'Half width equals the reference dimension times tan(bend angle ÷ 2): side rail height for vertical bends, tray width for horizontal bends. A 100 mm rail at 30° needs 26.8 mm each side of center.' },
-      { q: 'Where do the bolt holes go?', a: 'After bending, clamp the adjustable splice plate against the cut ends and drill through its holes, matching the existing tray holes (NEMA VE 2, 4.5.3).' },
-      { q: 'What is the support spacing based on?', a: 'Korean codes give no numeric tray span, so use the project or manufacturer span; the calculator also applies the NEMA VE 2 rule of a support within 600 mm of each adjustable splice plate.' },
+      { q: 'Where do the bolt holes go?', a: 'After bending, clamp the adjustable splice plate against the cut ends and drill through its holes, matching the existing tray holes (NEMA VE 2-2018, 3.6.3).' },
+      { q: 'What is the support spacing based on?', a: 'Korean codes give no numeric tray span, so use the project or manufacturer span; the calculator also applies the NEMA VE 2-2018 rule (3.4.3–3.4.4) of a support within 600 mm of each adjustable splice plate.' },
     ],
   },
 } as const;

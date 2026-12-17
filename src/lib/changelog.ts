@@ -13,6 +13,7 @@ export interface ChangeEntry {
 }
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-17', type: 'fix', href: '/utilities/utility/cable-tray-calc', ko: '케이블 트레이 가공 계산기 — 근거 표기를 NEMA VE 2-2018 원문 절 번호로 정정, 45° 상한은 표준이 아닌 계산기 기준임을 명시', en: 'Cable Tray Bend Calculator — citations corrected to NEMA VE 2-2018 section numbers; the 45° limit is now labeled as the calculator’s own rule' },
   { date: '2026-12-17', type: 'update', href: '/utilities/utility/cable-tray-calc', ko: '케이블 트레이 가공 계산기 — 현장용 절단 치수표 인쇄(A4·레터 한 장): 입력값, 꺾임 두 곳 V-컷·일자 절개 치수, 마킹 간격, 전개도, 지지점', en: 'Cable Tray Bend Calculator — printable one-page cut sheet (A4/Letter) with inputs, both bend cuts, marking distance, flat pattern and supports' },
   { date: '2026-12-10', type: 'fix', href: '/utilities/lifestyle/camping-power-calc', ko: '캠핑 전력 계산기 — 전기장판 값을 소비자원 8개 제품 실측 평균(137W)으로, 변환 효율 75%(독립 측정) 선택 추가', en: 'Camping Power Calculator — heating pad now uses the measured 8-product average (137 W); optional 75% efficiency from independent tests' },
   { date: '2026-12-10', type: 'new', href: '/utilities/lifestyle/camping-power-calc', ko: '캠핑 전력 계산기 — 보조배터리·파워뱅크·전기차 V2L로 전기장판·캠핑 냉장고 몇 시간, 라벨 숫자만 넣으면 계산, 제품별 소비전력 근거표', en: 'Camping Power Calculator — power bank, power station and EV runtime for fridges, blankets and lights, with sourced appliance watts' },

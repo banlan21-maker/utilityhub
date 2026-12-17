@@ -6,7 +6,8 @@
  *   바깥으로 벌어지는 꺾임은 일자 절개(벌어진 틈은 연결판으로 덮음).
  * - 좌우 꺾임: 바깥 레일이 접히는 축. 바닥판에 안쪽 레일 → 바깥 레일 방향 V-컷,
  *   안쪽 레일은 V-컷 폭만큼 잘라냄.
- * 근거: NEMA VE 2 (Cable Tray Installation Guidelines) 4.3.3~4.3.4, 4.4.1, 4.5.
+ * 근거: NEMA VE 2-2018 (Cable Tray Installation Guidelines) 3.4.3~3.4.4(조절형 연결판·지지), 3.5.1(엘보 지지), 3.6(현장 절단·천공).
+ * V-컷 폭·틈 공식과 45° 상한은 표준에 없다 — 폭·틈은 기하 계산, 45°는 이 계산기의 기준.
  */
 
 export type BendDirection = 'vertical' | 'horizontal';
@@ -14,11 +15,11 @@ export type BendDirection = 'vertical' | 'horizontal';
 export type RouteKind = 'up' | 'down' | 'offset';
 export type CutKind = 'vcut' | 'slit';
 
-/** 기성 엘보 표준 각도 (NEMA VE 2 4.4.1의 엘보 구분) */
+/** 기성 엘보 표준 각도 (제조사 기성 엘보 각도) */
 export const STANDARD_ELBOWS = [30, 45, 60, 90] as const;
-/** 조절형 연결판을 쓰는 현장 가공 권장 최대 각도 */
+/** 현장 가공 최대 각도 — 표준(NEMA VE 2-2018)에는 상한이 없고, 이 계산기의 기준이다 */
 export const FIELD_BEND_MAX_DEG = 45;
-/** 연결판·꺾임부 양쪽 지지점 최대 거리 (NEMA VE 2: 600 mm) */
+/** 연결판·꺾임부 양쪽 지지점 최대 거리 (NEMA VE 2-2018 3.4.3~3.4.4: 600 mm) */
 export const SUPPORT_NEAR_JOINT_M = 0.6;
 
 const rad = (deg: number) => (deg * Math.PI) / 180;

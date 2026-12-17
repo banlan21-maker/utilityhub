@@ -40,15 +40,15 @@ export default function TrayReference({ locale }: { locale: string }) {
       <ul>
         {ko ? (
           <>
-            <li>현장 가공은 조절형 연결판으로 {FIELD_BEND_MAX_DEG}°까지를 권하고, 그보다 큰 각도는 기성 엘보(30·45·60·90°)를 씁니다(NEMA VE 2 4.4.1).</li>
+            <li>NEMA VE 2-2018은 반경이 필요 없는 방향 전환에 조절형 연결판을 쓸 수 있다고만 하고(3.4.3~3.4.4) 현장 꺾임 각도 상한은 정하지 않습니다. 이 계산기는 {FIELD_BEND_MAX_DEG}°까지를 현장 가공 범위로 보고, 그보다 큰 각도는 기성 엘보(30·45·60·90°)를 안내합니다.</li>
             <li>V-컷은 중심선에서 양쪽으로 같은 폭(표 값의 절반)을 마킹하고, 깊이는 기준 치수 전체(레일 높이 또는 트레이 폭)입니다.</li>
-            <li>꺾임부 연결판 양쪽 {SUPPORT_NEAR_JOINT_M * 1000}mm 안에 지지점을 둡니다(NEMA VE 2 4.3.4).</li>
+            <li>꺾임부 연결판 양쪽 {SUPPORT_NEAR_JOINT_M * 1000}mm 안에 지지점을 둡니다(NEMA VE 2-2018 3.4.3~3.4.4).</li>
           </>
         ) : (
           <>
-            <li>Field bends with adjustable splice plates are recommended up to {FIELD_BEND_MAX_DEG}°; use factory elbows (30, 45, 60, 90°) beyond that (NEMA VE 2, 4.4.1).</li>
+            <li>NEMA VE 2-2018 allows adjustable splice plates for direction changes that need no radius (3.4.3–3.4.4) but sets no maximum field bend angle. This calculator treats up to {FIELD_BEND_MAX_DEG}° as the field range and points to factory elbows (30, 45, 60, 90°) beyond that.</li>
             <li>Mark half the V-cut width on each side of the bend centerline; the cut depth is the full reference size (rail height or tray width).</li>
-            <li>Support the tray within 2 ft ({SUPPORT_NEAR_JOINT_M * 1000} mm) of each side of an adjustable splice plate (NEMA VE 2, 4.3.4).</li>
+            <li>Support the tray within 2 ft ({SUPPORT_NEAR_JOINT_M * 1000} mm) of each side of an adjustable splice plate (NEMA VE 2-2018, 3.4.3–3.4.4).</li>
           </>
         )}
       </ul>
