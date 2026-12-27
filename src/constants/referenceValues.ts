@@ -30,6 +30,7 @@ export interface RefValue {
 const ALBA = '/utilities/finance/alba-pay-calc';
 const SALARY = '/utilities/finance/salary-calc';
 const TAX33 = '/utilities/finance/tax-33-calc';
+const FREELANCE = '/utilities/finance/freelance-rate-calculator';
 
 const MW_SRC = { name: '고용노동부 최저임금 고시', url: 'https://www.moel.go.kr/news/enews/report/enewsView.do?news_seq=19744' };
 const NPS_SRC = { name: '국민연금법 (2025년 개정, 매년 0.5%p 인상)', url: 'https://www.nps.or.kr' };
@@ -64,11 +65,11 @@ export const REFERENCE_VALUES: RefValue[] = [
   // ── 건강보험 (전체 요율, 근로자는 절반) ──
   {
     id: 'kr.health_total', name: '건강보험료율(전체)', value: 7.19, unit: '%', effectiveFrom: '2026-01-01',
-    source: NHIS_SRC, lastChecked: '2026-11-19', nextCheck: '2027-12-01', status: 'confirmed', usedBy: [ALBA, SALARY, TAX33],
+    source: NHIS_SRC, lastChecked: '2026-11-19', nextCheck: '2027-12-01', status: 'confirmed', usedBy: [ALBA, SALARY, TAX33, FREELANCE],
   },
   {
     id: 'kr.health_total', name: '건강보험료율(전체)', value: 7.19, unit: '%', effectiveFrom: '2027-01-01',
-    source: NHIS_SRC, lastChecked: '2026-12-27', nextCheck: '2027-12-01', status: 'confirmed', usedBy: [ALBA, SALARY, TAX33],
+    source: NHIS_SRC, lastChecked: '2026-12-27', nextCheck: '2027-12-01', status: 'confirmed', usedBy: [ALBA, SALARY, TAX33, FREELANCE],
     note: '2026-09-08 의결, 동결',
   },
 

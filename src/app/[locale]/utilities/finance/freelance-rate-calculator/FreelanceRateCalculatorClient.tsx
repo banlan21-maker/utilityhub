@@ -7,72 +7,22 @@ import ToolHeader from '@/app/components/ToolHeader';
 import RelatedTools from '@/app/components/RelatedTools';
 import s from './frc.module.css';
 import { ui } from '@/app/components/ui';
+import { US_TAX, calcRate, currentRateYear, type RateCountry } from '@/lib/freelanceRate';
+import { regionalRates } from '@/lib/freelanceTax';
 
 // ── Types ──
-type Country = 'KR' | 'US';
+type Country = RateCountry;
 interface CostItem { id: string; name: string; amount: number; }
 
-// ── Tax Logic ──
-// ── KR Tax (2024 종합소득세 누진 + 지방세 10% + 지역가입자 건강보험 추정치)
-// 건강보험 7.09%는 지역가입자 소득 보험료율 단순화. 실제는 재산·자동차 점수가
-// 추가되므로 본 계산은 과소 추정될 수 있음 (UI에 명시).
-function calcKRTax(grossMonthly: number): number {
-  const annual = grossMonthly * 12;
-  const brackets = [
-    { limit: 14_000_000,  rate: 0.06 },
-    { limit: 50_000_000,  rate: 0.15 },
-    { limit: 88_000_000,  rate: 0.24 },
-    { limit: 150_000_000, rate: 0.35 },
-    { limit: 300_000_000, rate: 0.38 },
-    { limit: 500_000_000, rate: 0.40 },
-    { limit: 1_000_000_000, rate: 0.42 },
-    { limit: Infinity,    rate: 0.45 },
-  ];
-  let tax = 0, prev = 0;
-  for (const b of brackets) {
-    if (annual <= prev) break;
-    tax += (Math.min(annual, b.limit) - prev) * b.rate;
-    prev = b.limit;
-  }
-  const localTax = tax * 0.10;
-  const healthIns = grossMonthly * 0.0709;
-  return (tax + localTax) / 12 + healthIns;
-}
-
-// ── US Tax (2024 Self-Employment Tax + Federal Income Tax)
-// Single filer 표준공제 $14,600 적용. 부부합산($29,200)·세대주($21,900) 등은
-// 별도 필요. State income tax는 미포함 (안내문에 명시).
-const US_STANDARD_DEDUCTION_2024 = 14_600;
-function calcUSTax(grossMonthly: number): number {
-  const annual = grossMonthly * 12;
-  const seTaxBase = annual * 0.9235;
-  const seTax = seTaxBase * 0.153;
-  const seDeduction = seTax * 0.5;
-  // AGI에서 표준공제까지 차감해야 실제 과세표준이 됨
-  const taxableIncome = Math.max(0, annual - seDeduction - US_STANDARD_DEDUCTION_2024);
-  const brackets = [
-    { limit: 11_600,   rate: 0.10 },
-    { limit: 47_150,   rate: 0.12 },
-    { limit: 100_525,  rate: 0.22 },
-    { limit: 191_950,  rate: 0.24 },
-    { limit: 243_725,  rate: 0.32 },
-    { limit: 609_350,  rate: 0.35 },
-    { limit: Infinity, rate: 0.37 },
-  ];
-  let fedTax = 0, prev = 0;
-  for (const b of brackets) {
-    if (taxableIncome <= prev) break;
-    fedTax += (Math.min(taxableIncome, b.limit) - prev) * b.rate;
-    prev = b.limit;
-  }
-  return (seTax + fedTax) / 12;
-}
+// 세금 추정과 단가 계산은 src/lib/freelanceRate.ts (연도별 기준값 포함)
 
 // ── Helpers ──
 const LS_KEY = 'frc-state-v1';
+/** 항목 하나에 넣을 수 있는 최대 금액 */
+const MAX_AMOUNT = 1_000_000_000_000;
 const fmt = (n: number, currency: string) =>
   currency === 'KRW'
-    ? `₩${Math.round(n).toLocaleString()}`
+    ? `₩${Math.round(n).toLocaleString('ko-KR')}`
     : `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 // ── Animated Counter Hook ──
@@ -119,7 +69,7 @@ const PRESETS_US = [
 ];
 
 // ── Main Component ──
-export default function FreelanceRateCalculatorClient() {
+export default function FreelanceRateCalculatorClient({ initialYears }: { initialYears: Record<Country, number> }) {
   const locale = useLocale();
   const isKo = locale === 'ko';
 
@@ -150,6 +100,16 @@ export default function FreelanceRateCalculatorClient() {
     setCosts(saved.costs);
   };
 
+  // 해가 바뀐 뒤 캐시된 화면을 열었을 때: 올해 기준값으로 맞춘다
+  const [years, setYears] = useState(initialYears);
+  useEffect(() => {
+    const now = { KR: currentRateYear('KR'), US: currentRateYear('US') };
+    void Promise.resolve().then(() => setYears((y) => (y.KR === now.KR && y.US === now.US ? y : now)));
+  }, []);
+  const healthPct = `${Number((regionalRates(years.KR).health * 100).toFixed(2))}%`;
+  const usd = (n: number) => `$${n.toLocaleString('en-US')}`;
+  const { deduction: std, ssWageBase } = US_TAX[years.US];
+
   // ── Load from localStorage ──
   useEffect(() => {
     setIsClient(true);
@@ -157,11 +117,15 @@ export default function FreelanceRateCalculatorClient() {
       const saved = localStorage.getItem(LS_KEY);
       if (saved) {
         const d = JSON.parse(saved);
-        if (d.country) setCountry(d.country);
-        if (d.netIncome) setNetIncome(d.netIncome);
-        if (d.monthlyHours) setMonthlyHours(d.monthlyHours);
-        if (typeof d.efficiency === 'number') setEfficiency(d.efficiency);
-        if (Array.isArray(d.costs)) setCosts(d.costs);
+        // 저장값이 깨졌거나 옛 형식이어도 화면이 멈추지 않게 하나씩 확인하고 쓴다
+        const num = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && v >= min && v <= max;
+        if (d.country === 'KR' || d.country === 'US') setCountry(d.country);
+        if (num(d.netIncome, 1, MAX_AMOUNT)) setNetIncome(d.netIncome);
+        if (num(d.monthlyHours, 1, 744)) setMonthlyHours(d.monthlyHours);
+        if (num(d.efficiency, 1, 100)) setEfficiency(d.efficiency);
+        if (Array.isArray(d.costs)) {
+          setCosts(d.costs.filter((c: Partial<CostItem> | null) => !!c && typeof c.id === 'string' && typeof c.name === 'string' && num(c.amount, 0, MAX_AMOUNT)));
+        }
       }
     } catch { /* ignore */ }
   }, []);
@@ -175,18 +139,9 @@ export default function FreelanceRateCalculatorClient() {
   // ── Calculation ──
   const totalFixedCosts = costs.reduce((sum, c) => sum + c.amount, 0);
 
-  const grossNeeded = country === 'KR'
-    ? netIncome + totalFixedCosts
-    : netIncome + totalFixedCosts;
-
-  const taxAmount = country === 'KR'
-    ? calcKRTax(grossNeeded)
-    : calcUSTax(grossNeeded);
-
-  const buffer = (grossNeeded + taxAmount) * 0.10;
-  const totalNeeded = grossNeeded + taxAmount + buffer;
-  const effectiveHours = monthlyHours * (efficiency / 100);
-  const hourlyRate = effectiveHours > 0 ? totalNeeded / effectiveHours : 0;
+  const result = calcRate({ country, year: years[country], netIncome, fixedCosts: totalFixedCosts, monthlyHours, efficiency });
+  const { buffer, total: totalNeeded, hourly: hourlyRate } = result;
+  const taxAmount = result.tax.total;
 
   // ── Animated display values ──
   const animHourly = useCountUp(hourlyRate, 700);
@@ -199,7 +154,7 @@ export default function FreelanceRateCalculatorClient() {
 
   const addCost = () => {
     const amt = parseFloat(newCostAmt.replace(/,/g, ''));
-    if (!newCostName.trim() || isNaN(amt) || amt <= 0) return;
+    if (!newCostName.trim() || isNaN(amt) || amt <= 0 || amt > MAX_AMOUNT) return;
     setCosts(prev => [...prev, { id: Date.now().toString(), name: newCostName.trim(), amount: amt }]);
     setNewCostName('');
     setNewCostAmt('');
@@ -429,11 +384,11 @@ export default function FreelanceRateCalculatorClient() {
           <p className={`${ui.notice} ${ui.amber}`} style={{ marginTop: '1.25rem' }}>
             {country === 'KR'
               ? (isKo
-                  ? '⚠️ 건강보험은 지역가입자 소득 보험료율 7.09% 단순 적용. 부동산·자동차 보유 시 재산점수가 추가되어 실제 부담은 더 클 수 있습니다. 산재·고용보험은 임의가입이라 미포함.'
-                  : '⚠️ Health insurance uses a simplified 7.09% income-based rate. Real burden is higher if you own real estate or a car (property scores apply). Industrial accident & employment insurance are optional and excluded.')
+                  ? `⚠️ ${years.KR}년 지역가입자 건강보험료율 ${healthPct}를 월 금액에 단순 적용합니다. 장기요양보험료와 주택·토지 등 재산에 붙는 보험료, 국민연금은 빠져 있어 실제 부담은 더 클 수 있습니다. 산재·고용보험도 포함하지 않습니다.`
+                  : `⚠️ Health insurance uses the ${years.KR} income-based rate of ${healthPct}, applied simply to the monthly amount. Long-term care, property-based premiums (homes, land) and national pension are not included, so the real burden can be higher. Industrial accident and employment insurance are not included either.`)
               : (isKo
-                  ? '⚠️ Single filer 표준공제 $14,600 적용. 부부합산($29,200)·세대주($21,900)는 별도이며, 주(State) 소득세(0~13%)는 미포함입니다.'
-                  : '⚠️ Applies 2024 Single filer standard deduction ($14,600). Married-filing-jointly ($29,200) & head-of-household ($21,900) are separate. State income tax (0–13%) NOT included.')}
+                  ? `⚠️ ${years.US}년 Single filer 표준공제 ${usd(std.single)} 적용. 부부합산(${usd(std.joint)})·세대주(${usd(std.head)})는 별도이며, 주(State) 소득세는 미포함입니다(주마다 다르고 없는 주도 있음).`
+                  : `⚠️ Applies the ${years.US} single-filer standard deduction (${usd(std.single)}). Married-filing-jointly (${usd(std.joint)}) & head-of-household (${usd(std.head)}) are separate. State income tax is NOT included (it varies by state; some have none).`)}
           </p>
         </div>
       </div>
@@ -501,13 +456,13 @@ export default function FreelanceRateCalculatorClient() {
         <ul>
           {isKo ? (
             <>
-              <li><strong>한국:</strong> 6~45% 누진소득세 + 지방소득세 10% + 지역가입자 건강보험료(소득 보험료율 약 7.09% 단순 적용). ⚠️ 실제 지역건강보험은 소득점수 + 재산점수 + 자동차점수로 계산되므로 부동산·차량 보유 시 실제 부담은 더 클 수 있습니다. 4대보험 중 산재·고용은 임의가입이라 제외.</li>
-              <li><strong>미국:</strong> 자영업세(SE Tax) 15.3% (소득의 92.35% 기준) + 연방소득세 10~37% 누진. <strong>Single filer 표준공제 $14,600 자동 적용</strong>. SE Tax의 50%는 소득공제. ⚠️ 부부합산($29,200), 세대주($21,900) 공제는 별도이며, 주(State) 소득세도 미포함 — 거주 주에 따라 0~13% 추가됩니다.</li>
+              <li><strong>한국:</strong> 6~45% 누진소득세 + 지방소득세 10% + 지역가입자 건강보험료({years.KR}년 보험료율 {healthPct} 단순 적용). ⚠️ 실제 지역건강보험은 소득에 주택·토지 등 재산분이 더해지고 장기요양보험료도 붙어 부담이 더 클 수 있습니다. 국민연금·산재·고용보험은 포함하지 않습니다.</li>
+              <li><strong>미국:</strong> 자영업세(SE Tax) 15.3% (소득의 92.35% 기준, 이 중 12.4%는 {years.US}년 {usd(ssWageBase)}까지만) + 연방소득세 10~37% 누진. <strong>{years.US}년 Single filer 표준공제 {usd(std.single)} 자동 적용</strong>. 순이익의 92.35%가 $200,000를 넘으면 초과분에 메디케어 0.9%가 더 붙습니다. SE Tax의 50%는 소득공제(0.9%분 제외). ⚠️ 부부합산({usd(std.joint)}), 세대주({usd(std.head)}) 공제는 별도이며, 주(State) 소득세도 미포함입니다. 주마다 세율이 다르고 없는 주도 있습니다.</li>
             </>
           ) : (
             <>
-              <li><strong>Korea:</strong> 6–45% progressive income tax + 10% local income tax + regional health insurance (~7.09% as a simplified income-based rate). ⚠️ Actual regional health insurance is computed from income, property, and vehicle scores combined — real burden is typically higher if you own real estate or a car.</li>
-              <li><strong>United States:</strong> SE Tax 15.3% (on 92.35% of net SE income) + Federal income tax 10–37% progressive. <strong>2024 Single filer standard deduction $14,600 applied automatically</strong>. 50% of SE Tax is deductible. ⚠️ Married-filing-jointly ($29,200) and head-of-household ($21,900) deductions are separate; State income tax (0–13% depending on state) is NOT included — add it manually.</li>
+              <li><strong>Korea:</strong> 6–45% progressive income tax + 10% local income tax + regional health insurance ({healthPct}, the {years.KR} income-based rate, applied simply). ⚠️ Actual regional premiums also include a property-based part (homes, land) and long-term care insurance, so the real burden can be higher.</li>
+              <li><strong>United States:</strong> SE Tax 15.3% (on 92.35% of net SE income; the 12.4% Social Security part stops at {usd(ssWageBase)} in {years.US}) + Federal income tax 10–37% progressive. <strong>{years.US} single-filer standard deduction {usd(std.single)} applied automatically</strong>. An extra 0.9% Medicare tax applies to the part of that base above $200,000. 50% of SE Tax is deductible (not the 0.9%). ⚠️ Married-filing-jointly ({usd(std.joint)}) and head-of-household ({usd(std.head)}) deductions are separate; State income tax is NOT included; it varies by state and some states have none, so add it manually.</li>
             </>
           )}
         </ul>

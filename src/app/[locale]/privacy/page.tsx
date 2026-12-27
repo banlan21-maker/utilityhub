@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/routing';
+import { activeSupport } from '@/config/monetization';
 import styles from '../legal.module.css';
 
 export async function generateMetadata({
@@ -27,6 +28,8 @@ export async function generateMetadata({
 
 export default async function PrivacyPage() {
   const t = await getTranslations('PrivacyPolicy');
+  const isKo = (await getLocale()) === 'ko';
+  const support = activeSupport().map((x) => (isKo ? x.nameKo : x.nameEn)).join(' · ');
   const nav = await getTranslations('Navigation');
 
   const toc = [
@@ -228,9 +231,11 @@ export default async function PrivacyPage() {
               {t('s5Li4Link')}
             </a>
           </li>
-          <li className={styles.listItem}>
-            <strong>Ko-fi · 투네이션</strong>: {t('s5Li5')}
-          </li>
+          {support && (
+            <li className={styles.listItem}>
+              <strong>{support}</strong>: {t('s5Li5')}
+            </li>
+          )}
         </ul>
       </section>
 

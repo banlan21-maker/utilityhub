@@ -53,7 +53,7 @@ const BRACKETS: [limit: number, rate: number, deduction: number][] = [
 export function basicTax(taxBase: number): number {
   const b = Math.max(0, taxBase);
   const [, rate, ded] = BRACKETS.find(([limit]) => b <= limit)!;
-  return Math.max(0, Math.floor(b * rate - ded));
+  return Math.max(0, Math.floor(b * rate - ded + 1e-6)); // 소수 오차로 1원 덜 나오는 것 방지
 }
 
 export const BASIC_DEDUCTION_PER_PERSON = 1_500_000;
@@ -114,9 +114,9 @@ export const regionalYears = (): number[] =>
   krYears().filter((y) => REGIONAL_IDS.every((id) => REFERENCE_VALUES.some((r) => r.id === id && r.effectiveFrom === `${y}-01-01`)));
 
 /** 한국 시간 기준 올해 — 요율이 있는 연도 범위 안으로 맞춘다 */
-export function currentRegionalYear(): number {
+export function currentRegionalYear(now: Date = new Date()): number {
   const years = regionalYears();
-  return Math.min(Math.max(currentKrYear(), years[0]), years[years.length - 1]);
+  return Math.min(Math.max(currentKrYear(now), years[0]), years[years.length - 1]);
 }
 
 /** 지역가입자 요율 (그 해 1월 1일 기준) */

@@ -3,6 +3,8 @@ import FreelanceRateCalculatorClient from './FreelanceRateCalculatorClient';
 import ToolJsonLd from '@/app/components/ToolJsonLd';
 import SeoSection from '@/app/components/SeoSection';
 import { FREELANCE_RATE_SEO } from './seoContent';
+import { fillRateText } from './year-text';
+import { currentRateYear } from '@/lib/freelanceRate';
 
 export async function generateMetadata({
   params,
@@ -53,31 +55,33 @@ const softwareSchema = {
 };
 
 // 한국어 FAQPage — 화면의 한국어 FAQ(SeoSection)와 같은 데이터. 영문 FAQPage는 SeoSection이 /en에서 내보낸다.
-const faqSchema = {
+const buildFaqSchema = (faqs: { q: string; a: string }[]) => ({
   "@context": "https://schema.org",
   "@type": "FAQPage",
   "inLanguage": "ko",
-  "mainEntity": FREELANCE_RATE_SEO.ko.faqs.map(f => ({
+  "mainEntity": faqs.map(f => ({
     "@type": "Question",
     "name": f.q,
     "acceptedAnswer": { "@type": "Answer", "text": f.a },
   })),
-};
+});
 
 export default async function FreelanceRateCalculatorPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
+  // 올해 기준값과 그 값으로 계산한 예시 금액을 채운다 (새해에 자동으로 바뀜)
+  const seo = fillRateText(FREELANCE_RATE_SEO);
   return (
     <>
       {locale === 'ko' ? (
         <>
           <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareSchema) }} />
-          <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
+          <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(buildFaqSchema(seo.ko.faqs)) }} />
         </>
       ) : (
         <ToolJsonLd href="/utilities/finance/freelance-rate-calculator" />
       )}
-      <FreelanceRateCalculatorClient />
-      <SeoSection ko={FREELANCE_RATE_SEO.ko} en={FREELANCE_RATE_SEO.en} />
+      <FreelanceRateCalculatorClient initialYears={{ KR: currentRateYear('KR'), US: currentRateYear('US') }} />
+      <SeoSection ko={seo.ko} en={seo.en} />
     </>
   );
 }

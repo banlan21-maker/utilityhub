@@ -28,12 +28,14 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default async function SupportPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const isKo = locale === 'ko';
-  const kofi = SUPPORT.kofi ? { href: SUPPORT.kofi, label: isKo ? '☕ Ko-fi로 후원하기 (해외 결제)' : '☕ Buy us a coffee on Ko-fi' } : null;
-  const domestic = SUPPORT.domestic.url
-    ? { href: SUPPORT.domestic.url, label: isKo ? `☕ ${SUPPORT.domestic.nameKo}로 커피 한 잔 후원하기` : `Support via ${SUPPORT.domestic.nameEn} (Korea)` }
+  const abroad = SUPPORT.global.url
+    ? { href: SUPPORT.global.url, label: isKo ? `☕ 해외 카드로 후원하기 (${SUPPORT.global.nameKo})` : `☕ Support us on ${SUPPORT.global.nameEn}` }
     : null;
-  // 한국어: 국내 → Ko-fi, 영어: Ko-fi만 (국내 링크만 있으면 그것을)
-  const buttons = (isKo ? [domestic, kofi] : [kofi ?? domestic]).filter((b): b is { href: string; label: string } => !!b);
+  const domestic = SUPPORT.domestic.url
+    ? { href: SUPPORT.domestic.url, label: isKo ? `☕ 커피 한 잔 후원하기 (${SUPPORT.domestic.nameKo})` : `Support via ${SUPPORT.domestic.nameEn} (Korea)` }
+    : null;
+  // 한국어: 국내 → 해외, 영어: 해외만 (국내 링크만 있으면 그것을)
+  const buttons = (isKo ? [domestic, abroad] : [abroad ?? domestic]).filter((b): b is { href: string; label: string } => !!b);
 
   return (
     <div className={s.page}>

@@ -4,6 +4,7 @@ import 'server-only';
 import { CITY_GAS, ELECTRICITY, KEROSENE, SMP, SOLAR_MARKET } from '@/constants/energyPrices';
 import { US_CHECKED_YEAR, WAGE_DATA } from '@/constants/wageConfig';
 import { REFERENCE_VALUES } from '@/constants/referenceValues';
+import { US_TAX } from '@/lib/freelanceRate';
 
 export type AlertLevel = 'danger' | 'warn' | 'info' | 'ok';
 export interface AdminAlert {
@@ -106,9 +107,9 @@ const CALENDAR: CalItem[] = [
     window: [[1, 2], [2, 15]],
   },
   {
-    id: 'us-payroll', title: '미국 FICA 과세 상한·연방 최저임금 확인',
-    detail: 'SSA가 10월에 다음 해 Social Security wage base 발표. 연방 최저임금($7.25) 변경 여부. 확인 후 US_CHECKED_YEAR 를 올리면 사라짐', where: 'src/constants/wageConfig.ts US_CHECKED_YEAR', source: 'https://www.ssa.gov/oact/cola/cbb.html',
-    window: [[10, 15], [1, 15]], done: (y, m) => US_CHECKED_YEAR >= targetYear(y, m),
+    id: 'us-payroll', title: '미국 세금 기준값(과세 상한·표준공제·세율 구간)·연방 최저임금',
+    detail: 'SSA가 10월에 다음 해 Social Security wage base 발표. 연방 최저임금($7.25) 변경 여부. IRS가 11월 전후 다음 해 표준공제·세율 구간 발표. US_TAX 에 다음 해를 넣고 US_CHECKED_YEAR 를 올리면 사라짐', where: 'src/lib/freelanceRate.ts US_TAX · src/constants/wageConfig.ts US_CHECKED_YEAR', source: 'https://www.ssa.gov/oact/cola/cbb.html',
+    window: [[10, 15], [1, 15]], done: (y, m) => US_CHECKED_YEAR >= targetYear(y, m) && !!US_TAX[targetYear(y, m)],
   },
   {
     id: 'solar-contract', title: '태양광 고정가격계약 2026년 제2차 입찰 결과',

@@ -20,14 +20,21 @@ export const ADS: { enabled: boolean; client: string; slots: { inContent: string
 /**
  * 후원 링크. 주소가 비어 있으면 버튼을 숨긴다.
  * 계좌번호·실명·개인 송금 링크는 절대 넣지 않는다.
+ * 애드센스 금지 문구: '사이트 운영에 도움이 필요합니다', '도와주세요' 류. 후원 버튼은 광고와 떨어뜨린다.
+ * 켜는 법: 아래 url 에 후원 페이지 주소를 넣는다 → 하단 메뉴·/support 버튼·사이트맵이 함께 켜진다.
+ * 서비스 이름은 버튼과 개인정보처리방침에 그대로 나온다.
  */
-export const SUPPORT: { kofi: string; domestic: { nameKo: string; nameEn: string; url: string }; showInTools: boolean } = {
-  /** 해외 — https://ko-fi.com/아이디 */
-  kofi: '',
-  /** 국내 — 투네이션 후원 페이지 주소 (다른 플랫폼으로 바꾸면 이름도 같이) */
-  domestic: { nameKo: '투네이션', nameEn: 'Toonation', url: '' },
+interface SupportLink { nameKo: string; nameEn: string; url: string }
+export const SUPPORT: { global: SupportLink; domestic: SupportLink; showInTools: boolean } = {
+  /** 해외 카드 결제 — 예: https://buymeacoffee.com/아이디 (Gumroad 로 바꾸면 https://아이디.gumroad.com/coffee, 이름도 같이) */
+  global: { nameKo: 'Buy Me a Coffee', nameEn: 'Buy Me a Coffee', url: '' },
+  /** 국내 — 크티(CTEE) 후원 페이지 주소 (다른 플랫폼으로 바꾸면 이름도 같이). 2026-12-27 조사: 카카오페이 송금은 실명 노출, 토스아이디는 종료 */
+  domestic: { nameKo: '크티', nameEn: 'CTEE', url: '' },
   /** 각 도구의 공유 버튼 아래에 작은 후원 안내 한 줄 (링크가 하나라도 있을 때만) */
   showInTools: false,
 };
 
-export const hasSupportLinks = () => Boolean(SUPPORT.kofi || SUPPORT.domestic.url);
+export const hasSupportLinks = () => Boolean(SUPPORT.global.url || SUPPORT.domestic.url);
+
+/** 주소가 들어 있는 후원 서비스 (개인정보처리방침 표시용) */
+export const activeSupport = (): SupportLink[] => [SUPPORT.domestic, SUPPORT.global].filter((x) => x.url);

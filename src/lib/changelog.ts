@@ -13,6 +13,7 @@ export interface ChangeEntry {
 }
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-27', type: 'fix', href: '/utilities/finance/freelance-rate-calculator', ko: '프리랜서 단가 계산기 — 한국 건강보험료율 7.19%, 미국 2026년 표준공제·세율로 갱신하고 고소득 자영업세 상한 반영', en: 'Freelance Rate Calculator — updated to 2026 US brackets and deduction, Social Security cap, and the current Korean health rate' },
   { date: '2026-12-27', type: 'update', href: '/utilities/finance/tax-33-calc', ko: '3.3% 세금 계산기 — 건강보험·장기요양·국민연금을 2026년·2027년 요율로 골라 계산', en: '3.3% Tax Calculator — choose 2026 or 2027 health, long-term care and pension rates' },
   { date: '2026-12-27', type: 'fix', href: '/utilities/utility/persona-build', ko: '페르소나 카드 — 자정이 지나면 새 캐릭터로 바로 바뀌고, 자정을 넘겨 끝낸 게임이 오늘 결과로 저장되던 문제 수정', en: 'Persona Card — switches to the new character at midnight KST, and a game finished after midnight no longer counts as today’s result' },
   { date: '2026-12-27', type: 'fix', href: '/utilities/marketing/osmu-formatter', ko: 'OSMU 포맷터 — 직접 모두 지운 글이 새로고침하면 다시 나타나던 문제 수정', en: 'OSMU Formatter — text you delete by hand no longer comes back after a refresh' },
