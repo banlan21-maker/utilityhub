@@ -27,7 +27,7 @@ export const ADS: { enabled: boolean; client: string; slots: { inContent: string
 interface SupportLink { nameKo: string; nameEn: string; url: string }
 export const SUPPORT: { global: SupportLink; domestic: SupportLink; showInTools: boolean } = {
   /** 해외 카드 결제 — 예: https://buymeacoffee.com/아이디 (Gumroad 로 바꾸면 https://아이디.gumroad.com/coffee, 이름도 같이) */
-  global: { nameKo: 'Buy Me a Coffee', nameEn: 'Buy Me a Coffee', url: '' },
+  global: { nameKo: 'Buy Me a Coffee', nameEn: 'Buy Me a Coffee', url: 'https://buymeacoffee.com/utilityhub_21' },
   /** 국내 — 크티(CTEE) 후원 페이지 주소 (다른 플랫폼으로 바꾸면 이름도 같이). 2026-12-27 조사: 카카오페이 송금은 실명 노출, 토스아이디는 종료 */
   domestic: { nameKo: '크티', nameEn: 'CTEE', url: '' },
   /** 각 도구의 공유 버튼 아래에 작은 후원 안내 한 줄 (링크가 하나라도 있을 때만) */
