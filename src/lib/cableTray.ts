@@ -6,6 +6,9 @@
  *   바깥으로 벌어지는 꺾임은 일자 절개(벌어진 틈은 연결판으로 덮음).
  * - 좌우 꺾임: 바깥 레일이 접히는 축. 바닥판에 안쪽 레일 → 바깥 레일 방향 V-컷,
  *   안쪽 레일은 V-컷 폭만큼 잘라냄.
+ * - 겹쳐서 볼팅(사다리형, 상하 꺾임): 연결판 없이 레일끼리 겹쳐 볼트로 조인다. 웹을 가운데 한 줄만 자르고
+ *   닫히는 쪽 테두리(플랜지)만 2 × half 만큼 없앤다. 위로 꺾으면 아래 테두리, 아래로 꺾으면 위 테두리가 접히는 축.
+ *   접는 축이 한 번은 아래, 한 번은 위라서 마킹 간격 = 사선 길이 + H × tan(θ/2). 국내 현장 방식이며 표준에는 언급이 없다.
  * 근거: NEMA VE 2-2018 (Cable Tray Installation Guidelines) 3.4.3~3.4.4(조절형 연결판·지지), 3.5.1(엘보 지지), 3.6(현장 절단·천공).
  * V-컷 폭·틈 공식과 45° 상한은 표준에 없다 — 폭·틈은 기하 계산, 45°는 이 계산기의 기준.
  */
@@ -13,7 +16,9 @@
 export type BendDirection = 'vertical' | 'horizontal';
 /** 상하: 오르막(up) / 내리막(down). 좌우: 옆으로 비키는 오프셋(offset) */
 export type RouteKind = 'up' | 'down' | 'offset';
-export type CutKind = 'vcut' | 'slit';
+export type CutKind = 'vcut' | 'slit' | 'lap';
+/** 꺾임 고정 방식: 연결판(plate) / 레일을 겹쳐서 볼팅(lap, 상하 꺾임만) */
+export type JoinMethod = 'plate' | 'lap';
 
 /** 기성 엘보 표준 각도 (제조사 기성 엘보 각도) */
 export const STANDARD_ELBOWS = [30, 45, 60, 90] as const;
@@ -40,6 +45,8 @@ export interface SegmentInput {
   riseM: number;
   /** 수평 진행 거리 L (m). 0이면 수직(상하) */
   runM: number;
+  /** 기본 plate. 좌우 꺾임에서는 무시한다 */
+  join?: JoinMethod;
 }
 
 export interface BendCut {
@@ -48,6 +55,8 @@ export interface BendCut {
   kind: CutKind;
   /** 좌우 꺾임에서 잘려 나가는 안쪽 레일: 옆으로 이동하는 쪽(toward) / 반대쪽(away) */
   innerRail?: 'toward' | 'away';
+  /** 겹쳐서 볼팅: 자르지 않고 접는 테두리 쪽. 반대쪽 테두리를 fullMm 만큼 없앤다 */
+  hinge?: 'bottom' | 'top';
   /** V-컷: 중심선에서 한쪽 폭 = 기준치수 × tan(θ/2) (mm). 일자 절개: 틈의 절반 */
   halfMm: number;
   /** V-컷: 잘라 내는 전체 폭. 일자 절개: 접은 뒤 레일 윗면에 벌어지는 틈(직선 거리) = 2 × 기준치수 × sin(θ/2) */
@@ -58,7 +67,7 @@ export interface BendCut {
 
 export type SingleBendInput =
   | { direction: 'horizontal'; widthMm: number; angleDeg: number }
-  | { direction: 'vertical'; turn: 'up' | 'down'; heightMm: number; angleDeg: number };
+  | { direction: 'vertical'; turn: 'up' | 'down'; heightMm: number; angleDeg: number; join?: JoinMethod };
 
 export type SingleBendResult =
   | { status: 'ok'; angleDeg: number; refMm: number; bend: BendCut }
@@ -68,6 +77,50 @@ export type SingleBendResult =
 function makeCut(refMm: number, angleDeg: number, index: BendCut['index'], kind: CutKind, innerRail?: BendCut['innerRail']): BendCut {
   const fullMm = kind === 'slit' ? slitGap(refMm, angleDeg) : vcutWidth(refMm, angleDeg);
   return { index, kind, innerRail, halfMm: fullMm / 2, fullMm, depthMm: refMm };
+}
+
+const makeLap = (heightMm: number, angleDeg: number, index: BendCut['index'], hinge: 'bottom' | 'top'): BendCut =>
+  ({ ...makeCut(heightMm, angleDeg, index, 'lap'), hinge });
+
+/** 겹쳐서 볼팅 — 구멍 지름 기본값 (국내 현장 영상의 13~14 mm) */
+export const LAP_HOLE_DIA_MM = 14;
+/** 구멍 높이 기본값 = 레일 높이의 65% (국내 현장 영상: 레일 100 mm 에서 접는 쪽부터 65~75 mm) */
+export const LAP_HOLE_RATIO = 0.65;
+
+export interface LapHole {
+  /** 접는 쪽 테두리에서 구멍 중심까지 (mm) */
+  heightMm: number;
+  diaMm: number;
+  /** 중심선에서 구멍 중심까지 = 구멍 높이 × tan(θ/2). 접으면 양쪽 구멍이 정확히 겹친다 */
+  offsetMm: number;
+  /**
+   * invalid = 구멍이 레일 밖으로 나감, cuts-slit = 절단선에 걸림,
+   * thin = 구멍 중심이 절단선이나 레일 끝에서 구멍 지름보다 가까움(이 계산기의 기준), ok
+   */
+  status: 'ok' | 'thin' | 'cuts-slit' | 'invalid';
+  /** 절단선과 구멍 지름만큼 떨어지는 최소 구멍 높이. 레일 안에 자리가 없으면 null */
+  minHeightMm: number | null;
+}
+
+export function lapHole(railMm: number, angleDeg: number, heightMm: number, diaMm: number): LapHole {
+  const t = Math.tan(rad(angleDeg / 2));
+  const offsetMm = heightMm * t;
+  const r = diaMm / 2;
+  const need = Math.max(diaMm, diaMm / t);
+  const eps = 1e-6;
+  const status = !(diaMm > 0) || !(heightMm - r > 0) || !(heightMm + r < railMm) ? 'invalid'
+    : offsetMm <= r ? 'cuts-slit'
+      : offsetMm < diaMm - eps || heightMm < diaMm - eps || railMm - heightMm < diaMm - eps ? 'thin' : 'ok';
+  return { heightMm, diaMm, offsetMm, status, minHeightMm: need <= railMm - diaMm + eps ? need : null };
+}
+
+/** 겹친 레일이 사선 구간 안으로 들어오는 길이 — 레일 높이 가운데에서 잰 값 (두 꺾임이 서로 닿는지 판단용) */
+function lapReachAtMid(heightMm: number, angleDeg: number) {
+  const th = rad(angleDeg);
+  const cos = Math.cos(th);
+  if (cos >= 0.5) return (heightMm / 2) * Math.tan(th);
+  const k = (0.5 - cos) / (1 - cos);
+  return heightMm * (Math.sin(th) + (Math.tan(th / 2) - Math.sin(th)) * k);
 }
 
 export function calcSingleBend(input: SingleBendInput): SingleBendResult {
@@ -80,7 +133,9 @@ export function calcSingleBend(input: SingleBendInput): SingleBendResult {
 
   const bend = horizontal
     ? makeCut(refMm, angleDeg, 1, 'vcut', 'toward')
-    : makeCut(refMm, angleDeg, 1, input.turn === 'up' ? 'vcut' : 'slit');
+    : input.join === 'lap'
+      ? makeLap(refMm, angleDeg, 1, input.turn === 'up' ? 'bottom' : 'top')
+      : makeCut(refMm, angleDeg, 1, input.turn === 'up' ? 'vcut' : 'slit');
   return { status: 'ok', angleDeg, refMm, bend };
 }
 
@@ -115,8 +170,14 @@ export function calcSegment(i: SegmentInput): SegmentResult | null {
   const cut = (index: 1 | 2, kind: CutKind, innerRail?: BendCut['innerRail']) =>
     makeCut(refMm, angleDeg, index, kind, innerRail);
 
+  const lap = i.join === 'lap' && i.direction === 'vertical' && !isVerticalRiser;
   let bends: [BendCut, BendCut];
-  if (i.direction === 'vertical') {
+  if (lap) {
+    // 두 꺾임 모두 레일이 닫히는 쪽을 자른다: 위로 꺾는 곳은 아래 테두리, 아래로 꺾는 곳은 위 테두리가 접히는 축
+    bends = i.route === 'down'
+      ? [makeLap(refMm, angleDeg, 1, 'top'), makeLap(refMm, angleDeg, 2, 'bottom')]
+      : [makeLap(refMm, angleDeg, 1, 'bottom'), makeLap(refMm, angleDeg, 2, 'top')];
+  } else if (i.direction === 'vertical') {
     // 오르막: 시작점은 위로 꺾여 레일이 안쪽 → V-컷, 끝점은 다시 수평으로 → 일자 절개
     bends = i.route === 'down'
       ? [cut(1, 'slit'), cut(2, 'vcut')]
@@ -128,14 +189,20 @@ export function calcSegment(i: SegmentInput): SegmentResult | null {
 
   // 상하: 바닥판이 접히는 축이라 바닥판 길이 = 사선 길이.
   // 좌우: 중심선 기준 사선 길이에 V-컷으로 줄어드는 몫(폭 × tan(θ/2))을 더한다.
-  const markingAmm = i.direction === 'vertical'
+  // 겹쳐서 볼팅: 접는 축이 레일 아래·위로 번갈아 있어 레일 높이 × tan(θ/2) 를 더한다.
+  const markingAmm = lap
+    ? slopeLengthM * 1000 + bends[0].halfMm
+    : i.direction === 'vertical'
     ? slopeLengthM * 1000
     : slopeLengthM * 1000 + i.widthMm * Math.tan(rad(angleDeg / 2));
 
   // 상하 꺾임: V-컷이 사선 구간 쪽으로 half 만큼 들어오므로, 꺾임 사이가 그보다 짧으면 맞은편 꺾임을 넘어간다.
   // 좌우 꺾임은 A = 사선 길이 + half 라서 항상 여유가 있다.
-  const minMarkingMm = i.direction === 'vertical' && !isVerticalRiser
-    ? bends[i.route === 'down' ? 1 : 0].halfMm : 0;
+  // 겹쳐서 볼팅: 양쪽 직선 레일이 사선 레일 위로 겹쳐 들어온다. 두 겹침은 사선 레일 한가운데를 중심으로
+  // 점대칭이라, 레일 높이 가운데에서 겹침이 A/2 를 넘지 않으면 서로 닿지 않는다.
+  const minMarkingMm = lap ? 2 * lapReachAtMid(refMm, angleDeg)
+    : i.direction === 'vertical' && !isVerticalRiser
+      ? bends[i.route === 'down' ? 1 : 0].halfMm : 0;
   return {
     angleDeg,
     isVerticalRiser,
@@ -146,7 +213,7 @@ export function calcSegment(i: SegmentInput): SegmentResult | null {
     fieldBendOk: angleDeg <= FIELD_BEND_MAX_DEG,
     minMarkingMm,
     feasible: markingAmm > minMarkingMm,
-    minRiseM: (minMarkingMm * Math.sin(rad(angleDeg))) / 1000,
+    minRiseM: (Math.max(0, minMarkingMm - (lap ? bends[0].halfMm : 0)) * Math.sin(rad(angleDeg))) / 1000,
   };
 }
 

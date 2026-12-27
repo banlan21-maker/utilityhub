@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import { ui } from '@/app/components/ui';
-import { calcSingleBend, FIELD_BEND_MAX_DEG, type CutKind } from '@/lib/cableTray';
+import { calcSingleBend, FIELD_BEND_MAX_DEG, lapHole, type CutKind } from '@/lib/cableTray';
 import { BendDetail } from './FlatPattern';
+import JoinFields, { type JoinState } from './JoinFields';
+import { LapDetail } from './LapPattern';
 import { TrayActions } from './PrintSheet';
 import TrayFittingGuide from './TrayFittingGuide';
-import { cutDimension, singleBendBasis, singleBendPrintData } from './trayPrint';
+import { cutDimension, singleBendPrintData } from './trayPrint';
 import type { TrayUnits } from './trayUnits';
 import s from './cable-tray-calc.module.css';
 
@@ -20,9 +22,14 @@ type Props = {
   widthField: ReactNode;
   heightField: ReactNode;
   cutName: (kind: CutKind) => string;
+  join: JoinState;
+  onJoinChange: (v: JoinState) => void;
+  /** 구멍 높이·지름 (mm) */
+  holeMm: number;
+  diaMm: number;
 };
 
-export default function SingleBendPanel({ fields, onChange, isKo, units, widthMm, heightMm, widthField, heightField, cutName }: Props) {
+export default function SingleBendPanel({ fields, onChange, isKo, units, widthMm, heightMm, widthField, heightField, cutName, join, onJoinChange, holeMm, diaMm }: Props) {
   const { turn, angleText } = fields;
   const horizontal = turn === 'horizontal';
   const labels = isKo
@@ -31,7 +38,7 @@ export default function SingleBendPanel({ fields, onChange, isKo, units, widthMm
   const angleDeg = Number(angleText);
   const result = !angleText.trim() ? null : calcSingleBend(horizontal
     ? { direction: 'horizontal', widthMm, angleDeg }
-    : { direction: 'vertical', turn, heightMm, angleDeg });
+    : { direction: 'vertical', turn, heightMm, angleDeg, join: join.method });
 
   const renderResult = () => {
     if (!result) return null;
@@ -64,19 +71,26 @@ export default function SingleBendPanel({ fields, onChange, isKo, units, widthMm
 
     const { bend } = result;
     const routeLabel = labels[turn];
-    const data = singleBendPrintData({ result, routeLabel, cutName, units, isKo });
-    const diagram = <BendDetail bend={bend} name={routeLabel} direction={horizontal ? 'horizontal' : 'vertical'} isKo={isKo} units={units} />;
+    const hole = bend.kind === 'lap' ? lapHole(heightMm, angleDeg, holeMm, diaMm) : undefined;
+    const holeOk = !!hole && (hole.status === 'ok' || hole.status === 'thin');
+    const data = singleBendPrintData({ result, routeLabel, cutName, units, isKo, hole });
+    const diagram = hole ? <LapDetail bend={bend} hole={hole} name={routeLabel} isKo={isKo} units={units} /> : <BendDetail bend={bend} name={routeLabel} direction={horizontal ? 'horizontal' : 'vertical'} isKo={isKo} units={units} />;
     const dimensions = [
       ...(bend.kind === 'slit' ? [
         { label: isKo ? '접은 뒤 윗면 틈' : 'Top gap after bending', mm: bend.fullMm },
       ] : [
         { label: isKo ? '중심선에서 한쪽' : 'Each side of center', mm: bend.halfMm },
-        { label: isKo ? 'V-컷 전체 폭' : 'Full V-cut width', mm: bend.fullMm },
+        { label: hole ? (isKo ? '테두리 제거 폭' : 'Flange removal width') : (isKo ? 'V-컷 전체 폭' : 'Full V-cut width'), mm: bend.fullMm },
       ]),
+      ...(hole && holeOk ? [
+        { label: isKo ? '구멍: 중심선에서 한쪽' : 'Hole: each side of center', mm: hole.offsetMm },
+        { label: isKo ? '구멍: 접는 테두리에서' : 'Hole: from fold flange', mm: hole.heightMm },
+      ] : []),
       { label: isKo ? '절단 깊이' : 'Cut depth', mm: bend.depthMm },
+      ...(hole && holeOk ? [{ label: isKo ? '구멍 지름' : 'Hole diameter', mm: hole.diaMm }] : []),
     ];
     const summary = `${routeLabel} · ${angleDeg}° · ${cutName(bend.kind)}`;
-    const basis = singleBendBasis(isKo);
+    const basis = data.basis ?? [];
     const copyText = () => [
       `[${data.title}] ${cutName(bend.kind)}`,
       data.inputs.map(({ label, value }) => `${label} ${value}`).join(' · '),
@@ -97,6 +111,7 @@ export default function SingleBendPanel({ fields, onChange, isKo, units, widthMm
           ))}
         </div>
         <p className={s.step_hint}>{data.cuts[0].note}</p>
+        {data.warnings.slice(1).map(w => <div key={w} className={`${ui.notice} ${holeOk ? ui.amber : ui.red}`}>{w}</div>)}
         {diagram}
         <div className={`${ui.notice} ${ui.blue}`}><span><strong>{data.supports[0].label}</strong> — {data.supports[0].value}. {data.warnings[0]}</span></div>
         <div>{basis.map(line => <p className={s.source_note} key={line}>{line}</p>)}</div>
@@ -134,6 +149,7 @@ export default function SingleBendPanel({ fields, onChange, isKo, units, widthMm
             </div>
           </div>
         </div>
+        {!horizontal && <JoinFields value={join} onChange={onJoinChange} isKo={isKo} units={units} railMm={heightMm} idBase="ct-single" />}
       </section>
       {renderResult()}
     </>

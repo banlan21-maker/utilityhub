@@ -51,12 +51,14 @@ export default function TrayReference({ locale }: { locale: string }) {
           <>
             <li>NEMA VE 2-2018은 반경이 필요 없는 방향 전환에 조절형 연결판을 쓸 수 있다고만 하고(3.4.3~3.4.4) 현장 꺾임 각도 상한은 정하지 않습니다. 이 계산기는 {FIELD_BEND_MAX_DEG}°까지를 현장 가공 범위로 보고, 그보다 큰 각도는 기성 엘보(30·45·60·90°)를 안내합니다.</li>
             <li>V-컷은 중심선에서 양쪽으로 같은 폭(표 값의 절반)을 마킹하고, 깊이는 기준 치수 전체(레일 높이 또는 트레이 폭)입니다.</li>
+            <li>겹쳐서 볼팅(사다리형, 상하 꺾임)은 V자로 따내지 않습니다. 표의 V-컷 폭이 곧 없앨 테두리 폭이고, 볼트 구멍은 중심선에서 구멍 높이 × tan(각도 ÷ 2) 떨어진 곳입니다. 두 절단선 간격은 사선 길이 + 레일 높이 × tan(각도 ÷ 2)입니다.</li>
             <li>꺾임부 연결판 양쪽 {SUPPORT_NEAR_JOINT_M * 1000}mm 안에 지지점을 둡니다(NEMA VE 2-2018 3.4.3~3.4.4).</li>
           </>
         ) : (
           <>
             <li>NEMA VE 2-2018 allows adjustable splice plates for direction changes that need no radius (3.4.3–3.4.4) but sets no maximum field bend angle. This calculator treats up to {FIELD_BEND_MAX_DEG}° as the field range and points to factory elbows (30, 45, 60, 90°) beyond that.</li>
             <li>Mark half the V-cut width on each side of the bend centerline; the cut depth is the full reference size (rail height or tray width).</li>
+            <li>Overlap and bolt (ladder tray, vertical bends) removes no V. The V-cut width in the chart becomes the length of flange to remove, and each bolt hole sits hole height × tan(angle ÷ 2) from the centerline. Space the two center cuts at slope length + rail height × tan(angle ÷ 2).</li>
             <li>Support the tray within 2 ft ({SUPPORT_NEAR_JOINT_M * 1000} mm) of each side of an adjustable splice plate (NEMA VE 2-2018, 3.4.3–3.4.4).</li>
           </>
         )}

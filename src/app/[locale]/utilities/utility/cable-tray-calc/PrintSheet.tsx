@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Copy, Printer } from 'lucide-react';
 import { ui } from '@/app/components/ui';
 import styles from './cable-tray-calc.module.css';
-import { cutDimension, shortDimension, singleBendBasis, type PrintField, type TrayPrintData } from './trayPrint';
+import { cutDimension, shortDimension, type PrintField, type TrayPrintData } from './trayPrint';
 import s from './print-sheet.module.css';
 
 function Fields({ fields, className }: { fields: PrintField[]; className: string }) {
@@ -76,6 +76,7 @@ export function TrayActions({ isKo, copyText, sheet }: {
 export default function PrintSheet({ data, isKo, diagram }: PrintSheetProps) {
   const single = data.kind === 'single-bend';
   const size = (mm: number) => single ? cutDimension(mm, data.units) : shortDimension(mm, data.units);
+  const lap = data.cuts.some(c => c.hole);
   const cutSize = (mm: number) => cutDimension(mm, data.units);
   return (
     <article className={`light-island ${s.sheet}`}>
@@ -87,9 +88,9 @@ export default function PrintSheet({ data, isKo, diagram }: PrintSheetProps) {
       {data.warnings.length > 0 && (
         <div className={s.warning}>{data.warnings.map(text => <p key={text}>{text}</p>)}</div>
       )}
-      {diagram && <div className={s.diagram}>{diagram}</div>}
+      {diagram && <div className={`${s.diagram} ${lap && !single ? s.diagram_pair : ''}`}>{diagram}</div>}
       {data.markings.length > 0 && <Fields fields={data.markings} className={s.markings} />}
-      <table>
+      <table className={lap ? s.lap_table : undefined}>
         <thead>
           <tr>
             <th scope="col">{isKo ? '가공 위치' : 'Location'}</th>
@@ -105,7 +106,14 @@ export default function PrintSheet({ data, isKo, diagram }: PrintSheetProps) {
               <td>{cut.method}{cut.note && <div>{cut.note}</div>}</td>
               <td>
                 {cut.halfWidthMm != null && <div>{isKo ? '한쪽 폭' : 'Each side'} <b>{cutSize(cut.halfWidthMm)}</b></div>}
-                {cut.removalWidthMm != null && <div>{isKo ? '전체 제거 폭' : 'Total removal'} <b>{cutSize(cut.removalWidthMm)}</b></div>}
+                {cut.removalWidthMm != null && <div>{lap ? (isKo ? '테두리 제거 폭' : 'Flange removal') : (isKo ? '전체 제거 폭' : 'Total removal')} <b>{cutSize(cut.removalWidthMm)}</b></div>}
+                {cut.hole && cut.hole.status !== 'invalid' && cut.hole.status !== 'cuts-slit' && (
+                  <>
+                    <div>{isKo ? '구멍: 중심선에서 한쪽' : 'Hole: each side of center'} <b>{cutSize(cut.hole.offsetMm)}</b></div>
+                    <div>{isKo ? '구멍: 접는 테두리에서' : 'Hole: from fold flange'} <b>{cutSize(cut.hole.heightMm)}</b></div>
+                    <div>{isKo ? '구멍 지름' : 'Hole diameter'} <b>{cutSize(cut.hole.diaMm)}</b></div>
+                  </>
+                )}
                 {cut.openingGapMm != null && <div>{isKo ? '접은 뒤 벌어짐' : 'Gap after bending'} <b>{cutSize(cut.openingGapMm)}</b></div>}
               </td>
               <td>{cut.depthMm != null && <b>{size(cut.depthMm)}</b>}</td>
@@ -115,12 +123,12 @@ export default function PrintSheet({ data, isKo, diagram }: PrintSheetProps) {
       </table>
       {data.supports.length > 0 && (
         <section>
-          <h3>{single ? (isKo ? '연결판과 지지 위치' : 'Splice and supports')
+          <h3>{single ? (lap ? (isKo ? '지지 위치' : 'Supports') : (isKo ? '연결판과 지지 위치' : 'Splice and supports'))
             : (isKo ? '사선 지지점 · 시작 꺾임 ①에서 잰 거리' : 'Slope supports measured from bend ①')}</h3>
           <Fields fields={data.supports} className={s.supports} />
         </section>
       )}
-      {single && singleBendBasis(isKo).map(line => <p key={line}>{line}</p>)}
+      {data.basis?.map(line => <p key={line} className={lap ? s.basis : undefined}>{line}</p>)}
       <p className={s.note}>{single
         ? (isKo ? '상세도는 실제 비율입니다. 인쇄물에서 직접 재지 말고 표의 치수와 현장 실측값, 설계도서, 제조사 기준을 대조하세요.'
           : 'Detail drawn in proportion. Do not measure the printout. Check listed dimensions against site measurements, drawings and manufacturer instructions.')

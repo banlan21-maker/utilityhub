@@ -2,13 +2,15 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react';
-import type { RouteKind } from '@/lib/cableTray';
+import type { LapHole, RouteKind } from '@/lib/cableTray';
 import { cutText, longText, ftIn, type TrayUnits } from './trayUnits';
 import s from './cable-tray-calc.module.css';
 
 /**
  * 가공 작업 순서 3D — 곧은 트레이 한 본이 완성된 경사·오프셋 구간이 되기까지 8단계.
  * 준비 → 중심선 → 자를 모양 → 자르기 → 시작 꺾기 → 끝 꺾기 → 연결판 → 완성.
+ * 겹쳐서 볼팅(hole 이 있을 때, 사다리형): 준비 → 중심선 → 선·구멍 → 절단 → 시작 꺾기 → 끝 꺾기 → 볼트 → 완성.
+ *   위로 꺾는 곳은 레일 아래, 아래로 꺾는 곳은 레일 위가 축. 사선 구간 레일을 e 만큼 안쪽에 그려 겹침을 보인다.
  * 외부 라이브러리 없이 SVG 정사영. 드래그로 돌려 볼 수 있다.
  *
  * 좌표: x = 길이 방향, y = 폭 방향(0 = 앞쪽 레일 … W = 뒤쪽 레일), z = 위. 단위 mm.
@@ -21,12 +23,14 @@ export const STEP_COUNT = 8;
 
 type V3 = [number, number, number];
 type Tone = 'bottom' | 'rail' | 'railFar' | 'wedge' | 'plate';
-type OverCls = 'center' | 'hinge' | 'cutfill' | 'slitmark' | 'cut' | 'slit' | 'bolt';
+type OverCls = 'center' | 'hinge' | 'cutfill' | 'slitmark' | 'cut' | 'slit' | 'bolt' | 'mark' | 'hole';
 type Overlay =
   | { kind: 'line'; a: V3; b: V3; cls: OverCls }
   | { kind: 'poly'; pts: V3[]; cls: OverCls }
-  | { kind: 'dot'; at: V3; cls: OverCls };
-interface Face { pts: V3[]; tone: Tone; opacity?: number; over: Overlay[] }
+  /** rMm = 실제 반지름 (없으면 화면 2.6px) */
+  | { kind: 'dot'; at: V3; cls: OverCls; rMm?: number };
+/** sortAt = 앞뒤 순서를 정할 기준점 (없으면 면의 가운데) */
+interface Face { pts: V3[]; tone: Tone; opacity?: number; over: Overlay[]; sortAt?: V3 }
 type LabelTone = 'name' | 'dim' | 'cut' | 'slit' | 'angle' | 'plate';
 interface Label { a: V3; b?: V3; text: string; tone: LabelTone }
 
@@ -45,6 +49,8 @@ export interface WorkModel {
   isKo: boolean;
   /** 화면 단위 (계산·좌표는 늘 mm) */
   units: TrayUnits;
+  /** 있으면 겹쳐서 볼팅 방식으로 그린다 (상하 꺾임만) */
+  hole?: LapHole;
 }
 
 const f1 = (n: number) => (Math.round(n * 10) / 10).toLocaleString();
@@ -72,6 +78,7 @@ function geometry(m: WorkModel) {
 
 /** 단계(1~8)와 그 단계의 진행률 p(0~1)에서의 형상 */
 function build(m: WorkModel, step: number, p: number) {
+  if (m.hole) return buildLap(m, m.hole, step, p);
   const { W, H, isKo } = m;
   const g = geometry(m);
   const { vert, th, ref, x0, x1, x2, x3, kinds, half, s1 } = g;
@@ -267,6 +274,134 @@ function build(m: WorkModel, step: number, p: number) {
   return { faces, arrows, labels, compressed: Math.abs(g.Ad - m.A) > 1 };
 }
 
+/** 겹쳐서 볼팅 (사다리형, 상하 꺾임) */
+function buildLap(m: WorkModel, hole: LapHole, step: number, p: number) {
+  const { W, H, isKo } = m;
+  const g = geometry(m);
+  const { th, ref, x0, x1, x2, x3, half, s1 } = g;
+  const off = ref * 0.18, lip = H * 0.12, e = ref * 0.025;
+  const cutP = step < 4 ? 0 : step === 4 ? p : 1;
+  const ph1 = step < 5 ? 0 : step === 5 ? th * p : th;
+  const ph2 = step < 6 ? 0 : step === 6 ? th * p : th;
+  const holes = hole.status === 'ok' || hole.status === 'thin';
+  const xs = [x1, x2];
+  /** 접는 축 높이: 위로 꺾는 곳은 레일 아래(0), 아래로 꺾는 곳은 레일 위(H) */
+  const hz = m.route === 'down' ? [H, 0] : [0, H];
+  /** 접는 축에서 h 만큼 떨어진 높이 */
+  const zAt = (i: number, h: number) => (hz[i] === 0 ? h : H - h);
+  const rot = ([x, y, z]: V3, hx: number, h0: number, a: number): V3 =>
+    [hx + (x - hx) * Math.cos(a) - (z - h0) * Math.sin(a), y, h0 + (x - hx) * Math.sin(a) + (z - h0) * Math.cos(a)];
+  const T: ((v: V3) => V3)[] = [
+    v => v,
+    v => rot(v, x1, hz[0], s1 * ph1),
+    v => rot(rot(v, x2, hz[1], -s1 * ph2), x1, hz[0], s1 * ph1),
+  ];
+  const faces: Face[] = [];
+  const add = (k: number, tone: Tone, pts: V3[], sortY: number, over: Overlay[] = [], opacity?: number, shift: V3 = [0, 0, 0]) => {
+    const t = (v: V3) => { const r = T[k](v); return [r[0] + shift[0], r[1] + shift[1], r[2] + shift[2]] as V3; };
+    faces.push({
+      tone, opacity, pts: pts.map(t),
+      // 겹친 레일은 거의 같은 자리라 면 가운데로 비교하면 순서가 틀린다 → 폭 방향 위치만으로 정한다
+      sortAt: [g.x3 / 2, sortY, tone === 'bottom' ? 0 : H / 2],
+      over: over.map(o => (o.kind === 'line' ? { ...o, a: t(o.a), b: t(o.b) } : o.kind === 'poly' ? { ...o, pts: o.pts.map(t) } : { ...o, at: t(o.at) })),
+    });
+  };
+  const line = (a: V3, b: V3, cls: OverCls): Overlay => ({ kind: 'line', a, b, cls });
+  const rail = (xa: number, xb: number, y: number): V3[] => [[xa, y, 0], [xb, y, 0], [xb, y, H], [xa, y, H]];
+
+  // 가로대: 겹치는 자리를 피해 조각마다 배치
+  const clear = Math.max(H * Math.sin(th), half) + ref * 0.08, rw = ref * 0.09;
+  const rungs = (k: number, a: number, b: number) => {
+    const n = Math.max(1, Math.round((b - a) / (ref * 0.55)));
+    for (let i = 0; i < n; i++) {
+      const c = a + ((b - a) * (i + 0.5)) / n;
+      add(k, 'bottom', [[c - rw, e, H * 0.12], [c + rw, e, H * 0.12], [c + rw, W - e, H * 0.12], [c - rw, W - e, H * 0.12]], W / 2);
+    }
+  };
+  rungs(0, x0, x1 - clear); rungs(1, x1 + clear, x2 - clear); rungs(2, x2 + clear, x3);
+
+  /** 꺾임 i 의 d 쪽(-1 앞 조각, 1 뒤 조각) 표시선과 구멍 */
+  const marks = (i: number, d: number, y: number): Overlay[] => {
+    if (step < 3) return [];
+    const xb = xs[i], o: Overlay[] = [
+      line([xb, y, hz[i]], [xb + d * half, y, zAt(i, H)], 'mark'),
+      line([xb + d * half, y, hz[i]], [xb + d * half, y, zAt(i, H)], 'mark'),
+    ];
+    if (holes) o.push({ kind: 'dot', at: [xb + d * hole.offsetMm, y, zAt(i, hole.heightMm)], cls: 'hole', rMm: hole.diaMm / 2 });
+    return o;
+  };
+
+  for (const y of [0, W]) {
+    const tone: Tone = y === 0 ? 'rail' : 'railFar';
+    const inY = y === 0 ? e : W - e;
+    if (step < 4) {
+      const over: Overlay[] = [];
+      xs.forEach((xb, i) => {
+        if (step >= 2) over.push(line([xb, y, 0], [xb, y, H], step >= 3 ? 'slitmark' : 'center'));
+        over.push(...marks(i, -1, y), ...marks(i, 1, y));
+        if (step >= 3) over.push(line([xb - half, y, zAt(i, H)], [xb + half, y, zAt(i, H)], 'cut'));
+      });
+      add(0, tone, rail(x0, x3, y), y, over);
+      continue;
+    }
+    // 사선 구간 레일이 안쪽, 앞뒤 직선 레일이 바깥쪽
+    const bolt = (i: number, d: number, yy: number): Overlay[] => (step >= 7 && holes
+      ? [{ kind: 'dot', at: [xs[i] + d * hole.offsetMm, yy, zAt(i, hole.heightMm)], cls: 'bolt', rMm: hole.diaMm * 0.7 * (step === 7 ? p : 1) }] : []);
+    const slit = (i: number, yy: number) => line([xs[i], yy, 0], [xs[i], yy, H], 'slit');
+    add(1, tone, rail(x1, x2, inY), inY, [slit(0, inY), slit(1, inY), ...marks(0, 1, inY), ...marks(1, -1, inY), ...bolt(0, 1, inY), ...bolt(1, -1, inY)]);
+    add(0, tone, rail(x0, x1, y), y, [slit(0, y), ...marks(0, -1, y), ...bolt(0, -1, y)]);
+    add(2, tone, rail(x2, x3, y), y, [slit(1, y), ...marks(1, 1, y), ...bolt(1, 1, y)]);
+    // 없애는 테두리 조각
+    if (cutP < 1) {
+      xs.forEach((xb, i) => {
+        const zf = zAt(i, H), zi = zAt(i, H - lip), up = hz[i] === 0 ? 1 : -1;
+        add(0, 'wedge', [[xb - half, y, zf], [xb + half, y, zf], [xb + half, y, zi], [xb - half, y, zi]], y + (y === 0 ? -1 : 1), [], 1 - cutP,
+          [0, (y === 0 ? -1 : 1) * ref * 0.6 * cutP, up * ref * 0.45 * cutP]);
+      });
+    }
+  }
+
+  const arrows: V3[][] = [];
+  const arc = (k: number, i: number, to: number) => {
+    if (Math.abs(to) < 0.02) return;
+    const r = H * 1.1;
+    arrows.push(Array.from({ length: 17 }, (_, j) => { const t = (to * j) / 16; return T[k]([xs[i] + r * Math.cos(t), -off, hz[i] + r * Math.sin(t)]); }));
+  };
+  if (step === 5) arc(0, 0, s1 * ph1);
+  if (step === 6) arc(1, 1, -s1 * ph2);
+
+  const labels: Label[] = [];
+  const at = (k: number, v: V3) => T[k](v);
+  if (step === 1) {
+    labels.push({ a: [x0 + ref * 0.3, -off, 0], b: [x0 + ref * 0.3, -off, H], text: isKo ? `레일 높이 ${C(H, m)}` : `rail ${C(H, m)}`, tone: 'dim' });
+    labels.push({ a: [x0 + ref * 0.15, 0, H + off * 0.5], b: [x0 + ref * 0.15, W, H + off * 0.5], text: isKo ? `폭 ${C(W, m)}` : `width ${C(W, m)}`, tone: 'dim' });
+  }
+  if (step >= 2) {
+    labels.push({ a: at(0, [x1, W / 2, H + ref * 0.45]), text: m.names[0], tone: 'name' });
+    labels.push({ a: at(1, [x2, W / 2, H + ref * 0.45]), text: m.names[1], tone: 'name' });
+  }
+  if (step === 2) labels.push({ a: [x1, -off, 0], b: [x2, -off, 0], text: isKo ? `절단선 간격 A ${Lg(m.A, m)}` : `A = ${Lg(m.A, m)}`, tone: 'dim' });
+  if (step === 3 && holes) {
+    xs.forEach((xb, i) => labels.push({ a: [xb - hole.offsetMm, -off * 0.45, zAt(i, hole.heightMm)], b: [xb + hole.offsetMm, -off * 0.45, zAt(i, hole.heightMm)],
+      text: isKo ? `구멍 좌우 ${C(hole.offsetMm, m)}` : `holes ±${C(hole.offsetMm, m)}`, tone: 'dim' }));
+  }
+  if (step === 4) {
+    xs.forEach((xb, i) => labels.push({ a: [xb - half, -off * 0.45, zAt(i, H)], b: [xb + half, -off * 0.45, zAt(i, H)],
+      text: isKo ? `테두리 ${C(half * 2, m)}` : `flange ${C(half * 2, m)}`, tone: 'cut' }));
+  }
+  if (step === 5 || step === 6) {
+    const arr = arrows[0];
+    if (arr) labels.push({ a: arr[arr.length - 1], text: `${f0((m.angleDeg * (step === 5 ? ph1 : ph2)) / th)}°`, tone: 'angle' });
+  }
+  if (step === 7 && holes) labels.push({ a: at(0, [x1 - hole.offsetMm, -off, zAt(0, hole.heightMm) + (hz[0] === 0 ? 1 : -1.4) * H * 0.35]), text: isKo ? '볼트' : 'bolt', tone: 'plate' });
+  if (step === 8) {
+    const P = at(2, [x3, W + off, 0]);
+    labels.push({ a: [P[0], P[1], 0], b: P, text: isKo ? `높이차 ${riseText(m)}` : `${m.route === 'down' ? 'drop' : 'rise'} ${riseText(m)}`, tone: 'dim' });
+    labels.push({ a: at(1, [(x1 + x2) / 2, W / 2, -ref * 0.25]), text: `${f1(m.angleDeg)}°`, tone: 'angle' });
+  }
+  return { faces, arrows, labels, compressed: Math.abs(g.Ad - m.A) > 1 };
+}
+
 type Pt = readonly [number, number];
 type Anchor = 'start' | 'middle' | 'end';
 /** 글자 폭 대략치 (글자 크기 fs 기준) */
@@ -410,7 +545,7 @@ export default function TrayWork3D(m: WorkModel) {
   const pts = (list: V3[]) => list.map(v => scr(v).join(',')).join(' ');
 
   const sorted = faces
-    .map(f => ({ f, d: f.pts.reduce((a, v) => a + view(v)[2], 0) / f.pts.length }))
+    .map(f => ({ f, d: f.sortAt ? view(f.sortAt)[2] : f.pts.reduce((a, v) => a + view(v)[2], 0) / f.pts.length }))
     .sort((a, b) => b.d - a.d);
 
   const onDown = (e: React.PointerEvent) => {
@@ -430,7 +565,32 @@ export default function TrayWork3D(m: WorkModel) {
   const deg = `${f1(m.angleDeg)}°`;
   const [n1, n2] = names;
   const dirWord = m.route === 'up' ? (isKo ? '위로' : 'up') : (isKo ? '아래로' : 'down');
-  const STEPS: { title: string; body: ReactNode }[] = isKo ? [
+  const { hole } = m;
+  const nearSupport = isKo ? '600mm 안' : m.units === 'imperial' ? '2 ft (600 mm)' : '600 mm (2 ft)';
+  const LAP_STEPS: { title: string; body: ReactNode }[] = !hole ? [] : isKo ? [
+    { title: '자재 준비', body: <>곧은 <B>사다리형</B> 트레이 한 본을 준비합니다. 옆벽(<B>레일</B>, 높이 {C(m.H, m)}) 두 개를 가로대가 잇는 모양이고, 폭은 {C(m.W, m)}입니다. 레일 위아래에는 접힌 테두리가 있습니다.</> },
+    { title: '꺾을 자리 표시', body: <>양쪽 레일에 <B>파란 점선</B>으로 중심선을 두 곳(<B>{n1}</B>, <B>{n2}</B>) 긋습니다. 두 선 사이는 <B>{Lg(m.A, m)}</B>입니다.</> },
+    { title: '선 긋고 구멍 뚫기', body: <>중심선 좌우 <B>{C(half, m)}</B>에 세로선을 긋고, 접는 쪽 중심점에서 사선을 이어 긋습니다. {hole.status === 'ok' || hole.status === 'thin'
+      ? <>사선 위, 접는 테두리에서 <B>{C(hole.heightMm, m)}</B> 높이(중심선에서 <B>{C(hole.offsetMm, m)}</B>)에 지름 <B>{C(hole.diaMm, m)}</B> 구멍을 <B>접기 전에</B> 뚫습니다.</>
+      : <>지금 넣은 구멍 치수로는 뚫을 자리가 없습니다. 구멍 높이와 지름을 다시 정하세요.</>} {n1}은 {m.route === 'up' ? '아래' : '위'}, {n2}은 {m.route === 'up' ? '위' : '아래'} 테두리가 접는 쪽입니다.</> },
+    { title: '가운데 자르기', body: <>접는 쪽의 반대편 테두리를 세로선 사이(<B>{C(full, m)}</B>)만큼 없애고, 레일은 중심선을 따라 <B>한 줄로만</B> 자릅니다. 사선은 표시일 뿐 <B>자르지 않고</B>, 접는 쪽 테두리도 남깁니다.</> },
+    { title: `${n1} 꺾기`, body: <>사선 구간 레일 끝을 살짝 안쪽으로 밀어 넣으며 <B>{n1}</B>에서 <B>{dirWord} {deg}</B> 접습니다. 레일이 겹치면서 두 구멍이 가까워지고, <B>하나로 맞으면 각도도 맞은 것</B>입니다.</> },
+    { title: `${n2} 꺾기`, body: <><B>{n2}</B>에서 반대로 <B>{deg}</B> 접어 다시 수평으로 만듭니다. 이번에도 레일이 겹치고 구멍이 맞습니다.</> },
+    { title: '볼트 조이기', body: <>겹친 구멍마다 볼트를 넣어 조입니다. 양쪽 레일과 두 꺾임, 모두 <B>네 곳</B>입니다. 겹친 자리의 접지 연결을 확인하고 필요하면 본딩 점퍼를 답니다.</> },
+    { title: '완성', body: <>{m.route === 'up' ? '오르막' : '내리막'} 구간 완성 — 높이차 <B>{riseText(m)}</B>, 각도 <B>{deg}</B>. 꺾인 자리 양쪽 <B>{nearSupport}</B>에 받침(행거)을 답니다.</> },
+  ] : [
+    { title: 'Get the tray', body: <>Start with one straight length of <B>ladder</B> tray: two <B>side rails</B> ({C(m.H, m)} high, with a flange at top and bottom) joined by rungs, {C(m.W, m)} wide.</> },
+    { title: 'Mark the bends', body: <>Draw a centerline (<B>blue dashes</B>) on both rails at <B>{n1}</B> and <B>{n2}</B>, <B>{Lg(m.A, m)}</B> apart.</> },
+    { title: 'Mark and drill', body: <>Mark <B>{C(half, m)}</B> each side of the centerline, then draw a diagonal from the fold point to each mark. {hole.status === 'ok' || hole.status === 'thin'
+      ? <>On each diagonal, <B>{C(hole.heightMm, m)}</B> from the fold flange (<B>{C(hole.offsetMm, m)}</B> from the centerline), drill a <B>{C(hole.diaMm, m)}</B> hole <B>before folding</B>.</>
+      : <>The hole size entered does not fit. Change the hole height or diameter.</>} The fold flange is the {m.route === 'up' ? 'bottom' : 'top'} one at {n1} and the {m.route === 'up' ? 'top' : 'bottom'} one at {n2}.</> },
+    { title: 'Cut the center', body: <>Remove the flange opposite the fold between the outer marks (<B>{C(full, m)}</B>), then make <B>one straight cut</B> down the centerline. The diagonals are marks only: <B>do not cut them</B>, and leave the fold flange whole.</> },
+    { title: `Bend: ${n1}`, body: <>Ease the slope rails slightly inward and fold <B>{dirWord} {deg}</B> at <B>{n1}</B>. The rails overlap and the holes move together. <B>When they line up, the angle is right.</B></> },
+    { title: `Bend: ${n2}`, body: <>Fold back <B>{deg}</B> at <B>{n2}</B> so the tray is level again. The rails overlap and the holes line up here too.</> },
+    { title: 'Bolt the overlaps', body: <>Bolt through each pair of holes: <B>four places</B>, two rails at two bends. Check electrical continuity across the lap and add a bonding jumper where needed.</> },
+    { title: 'Done', body: <>Finished {m.route === 'up' ? 'rise' : 'drop'}: <B>{riseText(m)}</B> at <B>{deg}</B>. Support the tray within <B>{nearSupport}</B> of each bend.</> },
+  ];
+  const STEPS: { title: string; body: ReactNode }[] = hole ? LAP_STEPS : isKo ? [
     { title: '자재 준비', body: <>곧은 트레이 한 본을 준비합니다. 바닥판 양옆에 옆벽(<B>레일</B>, 높이 {C(m.H, m)})이 서 있는 ㄷ자 모양이고, 폭은 {C(m.W, m)}입니다.</> },
     { title: '꺾을 자리 표시', body: vert
       ? <>꺾을 자리 두 곳(<B>{n1}</B>, <B>{n2}</B>)에 <B>파란 점선</B>으로 중심선을 긋습니다. 바닥판과 양쪽 레일에 모두 긋고, 두 선 사이는 바닥판을 따라 <B>{Lg(m.A, m)}</B>입니다.</>
@@ -499,7 +659,7 @@ export default function TrayWork3D(m: WorkModel) {
             <polygon points={pts(f.pts)} className={s[`w3_${f.tone}`]} />
             {f.over.map((o, j) => {
               if (o.kind === 'poly') return <polygon key={j} points={pts(o.pts)} className={s[`o3_${o.cls}`]} />;
-              if (o.kind === 'dot') { const [x, y] = scr(o.at); return <circle key={j} cx={x} cy={y} r={2.6} className={s[`o3_${o.cls}`]} />; }
+              if (o.kind === 'dot') { const [x, y] = scr(o.at); return <circle key={j} cx={x} cy={y} r={o.rMm != null ? Math.max(1.5, o.rMm * scale) : 2.6} className={s[`o3_${o.cls}`]} />; }
               const [x1, y1] = scr(o.a), [x2, y2] = scr(o.b);
               return <line key={j} x1={x1} y1={y1} x2={x2} y2={y2} className={s[`o3_${o.cls}`]} />;
             })}
@@ -561,10 +721,11 @@ export default function TrayWork3D(m: WorkModel) {
 
       <figcaption className={s.legend}>
         <span><i className={s.sw_center} />{isKo ? '중심선' : 'Centerline'}</span>
-        <span><i className={s.sw_hinge} />{isKo ? '접는 곳 (자르지 않음)' : 'Fold (do not cut)'}</span>
-        <span><i className={s.sw_cut} />{isKo ? '잘라 낼 부분' : 'Cut away'}</span>
-        {vert && <span><i className={s.sw_slit} />{isKo ? '일자 절개' : 'Straight slit'}</span>}
-        <span><i className={s.sw_support} />{isKo ? '연결판' : 'Splice plate'}</span>
+        {!hole && <span><i className={s.sw_hinge} />{isKo ? '접는 곳 (자르지 않음)' : 'Fold (do not cut)'}</span>}
+        <span><i className={s.sw_cut} />{hole ? (isKo ? '없앨 테두리' : 'Flange to remove') : (isKo ? '잘라 낼 부분' : 'Cut away')}</span>
+        {vert && <span><i className={s.sw_slit} />{hole ? (isKo ? '가운데 절단선' : 'Center cut') : (isKo ? '일자 절개' : 'Straight slit')}</span>}
+        {hole && <span><i className={s.sw_hole} />{isKo ? '볼트 구멍' : 'Bolt hole'}</span>}
+        <span><i className={s.sw_support} />{hole ? (isKo ? '볼트' : 'Bolt') : (isKo ? '연결판' : 'Splice plate')}</span>
         <span className={s.legend_hint}>{isKo ? '그림을 끌어서 돌려 볼 수 있어요' : 'Drag the model to turn it'}</span>
       </figcaption>
       {compressed && (

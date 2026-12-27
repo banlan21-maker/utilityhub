@@ -1,4 +1,5 @@
-import { FIELD_BEND_MAX_DEG, SUPPORT_NEAR_JOINT_M, type SegmentInput, type SegmentResult, type SingleBendResult } from '@/lib/cableTray';
+import { FIELD_BEND_MAX_DEG, SUPPORT_NEAR_JOINT_M, type CutKind, type LapHole, type SegmentInput, type SegmentResult, type SingleBendResult } from '@/lib/cableTray';
+import { lapBasis, lapCutNote, lapHoleWarning } from './lapText';
 import { ftIn, inchFrac, longText, MM_PER_IN, type TrayUnits } from './trayUnits';
 
 export type PrintJobKind = 'segment' | 'single-bend' | 'riser' | 'tee' | 'cross';
@@ -12,6 +13,8 @@ export type PrintCut = {
   halfWidthMm?: number;
   removalWidthMm?: number;
   openingGapMm?: number;
+  /** 겹쳐서 볼팅: 볼트 구멍 */
+  hole?: LapHole;
 };
 
 export type TrayPrintData = {
@@ -23,6 +26,8 @@ export type TrayPrintData = {
   markings: PrintField[];
   supports: PrintField[];
   warnings: string[];
+  /** 근거·확인할 것 (겹쳐서 볼팅은 두 작업 모두, 연결판은 한 번 꺾기만) */
+  basis?: string[];
 };
 
 /** 0보다 크지만 0.1 mm 로 반올림하면 0 이 되는 값은 '< 0.1 mm' (아주 작은 각도) */
@@ -56,15 +61,19 @@ export function singleBendBasis(isKo: boolean) {
 type SingleBendPrintOptions = {
   result: Extract<SingleBendResult, { status: 'ok' }>;
   routeLabel: string;
-  cutName: (kind: 'vcut' | 'slit') => string;
+  cutName: (kind: CutKind) => string;
   units: TrayUnits;
   isKo: boolean;
+  /** 겹쳐서 볼팅일 때만 */
+  hole?: LapHole;
 };
 
-export function singleBendPrintData({ result, routeLabel, cutName, units, isKo }: SingleBendPrintOptions): TrayPrintData {
+export function singleBendPrintData({ result, routeLabel, cutName, units, isKo, hole }: SingleBendPrintOptions): TrayPrintData {
   const { bend, angleDeg, refMm } = result;
   const horizontal = bend.innerRail === 'toward';
-  const note = horizontal
+  const lap = bend.kind === 'lap';
+  const holeWarning = lap && hole ? lapHoleWarning(hole, units, isKo) : null;
+  const note = lap ? lapCutNote(bend, isKo) : horizontal
     ? (isKo ? '꺾이는 쪽이 안쪽입니다. 바닥판 V-컷 폭만큼 안쪽 레일을 잘라 내고 바깥 레일은 접습니다.'
       : 'The inside rail faces the turn. Remove the full V width from that rail and fold the outer rail.')
     : (isKo ? '양쪽 측면 레일만 가공하고 바닥판은 자르지 않고 접습니다.'
@@ -81,15 +90,16 @@ export function singleBendPrintData({ result, routeLabel, cutName, units, isKo }
     ],
     cuts: [bend.kind === 'slit'
       ? { ...cut, openingGapMm: bend.fullMm }
-      : { ...cut, halfWidthMm: bend.halfMm, removalWidthMm: bend.fullMm }],
+      : { ...cut, halfWidthMm: bend.halfMm, removalWidthMm: bend.fullMm, ...(lap && { hole }) }],
+    basis: lap ? lapBasis(isKo) : singleBendBasis(isKo),
     markings: [],
     supports: [{
-      label: horizontal ? (isKo ? '수평 조절형 연결판' : 'Horizontal adjustable splice plate')
+      label: lap ? (isKo ? '겹쳐서 볼팅' : 'Overlap & bolt') : horizontal ? (isKo ? '수평 조절형 연결판' : 'Horizontal adjustable splice plate')
         : (isKo ? '수직 조절형 연결판' : 'Vertical adjustable splice plate'),
       value: isKo ? `양쪽 ${SUPPORT_NEAR_JOINT_M * 1000}mm(2ft) 이내 지지`
         : `Support within ${SUPPORT_NEAR_JOINT_M * 1000} mm (2 ft) on each side`,
     }],
-    warnings: [isKo ? '곡률 반경이 필요하면 기성 엘보를 검토하세요.' : 'If the bend needs a radius, consider a factory elbow.'],
+    warnings: [isKo ? '곡률 반경이 필요하면 기성 엘보를 검토하세요.' : 'If the bend needs a radius, consider a factory elbow.', ...(holeWarning ? [holeWarning] : [])],
   };
 }
 
@@ -101,14 +111,16 @@ type SegmentPrintOptions = {
   names: [string, string];
   /** 화면과 같은 이름을 쓰도록 Client 가 넘긴다 */
   routeLabel: string;
-  cutName: (kind: 'vcut' | 'slit') => string;
+  cutName: (kind: CutKind) => string;
   units: TrayUnits;
   isKo: boolean;
   shortSegment: boolean;
+  /** 겹쳐서 볼팅일 때만 */
+  hole?: LapHole;
 };
 
 export function segmentPrintData({
-  input, seg, supports, maxSpan, names, routeLabel, cutName, units, isKo, shortSegment,
+  input, seg, supports, maxSpan, names, routeLabel, cutName, units, isKo, shortSegment, hole,
 }: SegmentPrintOptions): TrayPrintData {
   // 화면 lenM 과 같은 식(m ÷ 0.0254)으로 바꿔야 1/16″ 반올림 경계에서 화면과 어긋나지 않는다
   const distance = (m: number) => (units === 'metric' ? longText(m * 1000, units) : ftIn(m / (MM_PER_IN / 1000)));
@@ -119,7 +131,10 @@ export function segmentPrintData({
       ? `경고 — 현장 가공 권장 각도 ${FIELD_BEND_MAX_DEG}° 초과. 기성 엘보 사용을 우선 검토하세요.`
       : `Warning — Above the recommended ${FIELD_BEND_MAX_DEG}° field bend limit. Consider factory elbows first.`);
   }
-  if (shortSegment) {
+  const lap = seg.bends[0].kind === 'lap';
+  const holeWarning = lap && hole ? lapHoleWarning(hole, units, isKo) : null;
+  if (holeWarning) warnings.push(holeWarning);
+  if (shortSegment && !lap) {
     warnings.push(isKo ? '짧은 구간입니다. 두 연결판이 서로 닿지 않는지 확인하세요.' : 'Short segment. Check clearance between splice plates.');
   }
 
@@ -163,6 +178,9 @@ export function segmentPrintData({
       if (bend.kind === 'slit') {
         return { ...base, method: cutName('slit'), openingGapMm: bend.fullMm };
       }
+      if (bend.kind === 'lap') {
+        return { ...base, method: cutName('lap'), halfWidthMm: bend.halfMm, removalWidthMm: bend.fullMm, hole, note: lapCutNote(bend, isKo) };
+      }
       const rail = isKo
         ? { toward: '안쪽 레일 · 이동 방향 쪽', away: '안쪽 레일 · 이동 반대쪽' }
         : { toward: 'Inner rail on offset side', away: 'Inner rail opposite offset' };
@@ -178,5 +196,6 @@ export function segmentPrintData({
     ],
     supports: supportFields,
     warnings,
+    ...(lap && { basis: lapBasis(isKo) }),
   };
 }

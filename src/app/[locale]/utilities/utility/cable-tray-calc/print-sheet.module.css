@@ -89,3 +89,13 @@
   padding-top: 2mm;
   font-size: 9pt;
 }
+
+/* 겹쳐서 볼팅: 그림 두 개를 나란히, 치수 칸을 넓게 — A4·레터 한 장에 들어가게 */
+.diagram_pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; align-items: start; }
+.diagram_pair svg { width: 100%; max-width: none; }
+.diagram_pair svg { max-height: 50mm; }
+.sheet .basis { font-size: 8.5pt; line-height: 1.25; margin-top: 1mm; }
+.lap_table :is(th, td) { padding: 1.2mm 2mm; line-height: 1.25; }
+.lap_table :is(th, td):nth-child(1) { width: 17%; }
+.lap_table :is(th, td):nth-child(3) { width: 40%; }
+.lap_table :is(th, td):nth-child(4) { width: 13%; }

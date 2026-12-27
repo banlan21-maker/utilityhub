@@ -5,13 +5,13 @@ import { cutText, longText, type TrayUnits } from './trayUnits';
 const VB_W = 360;
 
 /** 치수선: 양 끝 눈금 + 가운데 글자 */
-function Dim({ x1, x2, y, label, tick = 6 }: { x1: number; x2: number; y: number; label: string; tick?: number }) {
+export function Dim({ x1, x2, y, label, tick = 6, lift = 6 }: { x1: number; x2: number; y: number; label: string; tick?: number; lift?: number }) {
   return (
     <g className={s.dim}>
       <line x1={x1} y1={y} x2={x2} y2={y} />
       <line x1={x1} y1={y - tick} x2={x1} y2={y + tick} />
       <line x1={x2} y1={y - tick} x2={x2} y2={y + tick} />
-      <text x={(x1 + x2) / 2} y={y - 6} textAnchor="middle">{label}</text>
+      <text x={(x1 + x2) / 2} y={y - lift} textAnchor="middle">{label}</text>
     </g>
   );
 }

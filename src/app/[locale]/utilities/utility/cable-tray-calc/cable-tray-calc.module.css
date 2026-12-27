@@ -278,6 +278,11 @@
 .vcut_area { fill: var(--ct-cut-fill); stroke: var(--ct-cut); stroke-width: 2.5; stroke-linejoin: round; }
 .slit_line { stroke: var(--ct-slit); stroke-width: 3; }
 .mark_line { stroke: var(--ct-cut); stroke-width: 3; }
+/* 세로 표시선 위에 놓이는 글자: 배경색 테두리로 읽히게 */
+.lap_note { paint-order: stroke; stroke: var(--surface-hover); stroke-width: 5px; stroke-linejoin: round; }
+/* 겹쳐서 볼팅: 자르지 않고 표시만 하는 선, 볼트 구멍 */
+.lap_mark { stroke: var(--text-secondary); stroke-width: 1.4; }
+.lap_hole { fill: var(--background); stroke: var(--text-primary); stroke-width: 1.8; }
 .center_line { stroke: var(--ct-hinge); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .slit_text { font-size: 12px; fill: var(--ct-slit); font-weight: 700; }
 .depth_text { font-size: 12px; fill: var(--text-secondary); }
@@ -414,7 +419,9 @@
 .o3_slitmark { stroke: var(--ct-slit); stroke-width: 3; stroke-dasharray: 5 3; }
 .o3_cut { stroke: var(--ct-cut); stroke-width: 2.6; stroke-linecap: round; }
 .o3_slit { stroke: var(--ct-slit); stroke-width: 2.6; stroke-linecap: round; }
-.o3_bolt { fill: var(--ct-stroke); }
+.o3_bolt { fill: var(--ct-support); stroke: var(--ct-stroke); stroke-width: 1; }
+.o3_mark { stroke: var(--text-secondary); stroke-width: 1.3; }
+.o3_hole { fill: var(--background); stroke: var(--text-primary); stroke-width: 1.3; }
 
 .arrow3 polyline { fill: none; stroke: var(--color-primary); stroke-width: 2.6; stroke-linecap: round; }
 .arrow3 polygon { fill: var(--color-primary); }
@@ -441,6 +448,7 @@
 .lb3_name rect { fill: var(--color-primary); }
 .lb3_name text { fill: var(--color-on-primary, #fff); stroke: none; }
 
+.sw_hole { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--text-primary); }
 .sw_center { display: inline-block; width: 18px; height: 0; border-top: 3px dashed var(--ct-hinge); }
 
 /* 마킹 개략도 */
