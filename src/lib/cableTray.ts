@@ -100,6 +100,8 @@ export interface LapHole {
   status: 'ok' | 'thin' | 'cuts-slit' | 'invalid';
   /** 절단선과 구멍 지름만큼 떨어지는 최소 구멍 높이. 레일 안에 자리가 없으면 null */
   minHeightMm: number | null;
+  /** 자르는 쪽 레일 끝에서 구멍 지름만큼 떨어지는 최대 구멍 높이 */
+  maxHeightMm: number;
 }
 
 export function lapHole(railMm: number, angleDeg: number, heightMm: number, diaMm: number): LapHole {
@@ -111,7 +113,7 @@ export function lapHole(railMm: number, angleDeg: number, heightMm: number, diaM
   const status = !(diaMm > 0) || !(heightMm - r > 0) || !(heightMm + r < railMm) ? 'invalid'
     : offsetMm <= r ? 'cuts-slit'
       : offsetMm < diaMm - eps || heightMm < diaMm - eps || railMm - heightMm < diaMm - eps ? 'thin' : 'ok';
-  return { heightMm, diaMm, offsetMm, status, minHeightMm: need <= railMm - diaMm + eps ? need : null };
+  return { heightMm, diaMm, offsetMm, status, minHeightMm: need <= railMm - diaMm + eps ? need : null, maxHeightMm: railMm - diaMm };
 }
 
 /** 겹친 레일이 사선 구간 안으로 들어오는 길이 — 레일 높이 가운데에서 잰 값 (두 꺾임이 서로 닿는지 판단용) */

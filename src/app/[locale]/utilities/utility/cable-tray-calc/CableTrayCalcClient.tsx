@@ -253,7 +253,7 @@ export default function CableTrayCalcClient({ seo }: { seo?: React.ReactNode }) 
       `${isKo ? '구간' : 'Segment'}: ${routeName(routeKey)} · ${isKo ? '폭' : 'W'} ${cut(trayWidth)} · ${isKo ? '레일' : 'Rail'} ${cut(trayHeight)}`,
       `${isKo ? '각도' : 'Angle'}: ${seg.angleDeg.toFixed(1)}° · ${isKo ? '사선 길이' : 'Slope'}: ${lenM(seg.slopeLengthM)}`,
       ...seg.bends.map((b, i) => (b.kind === 'lap'
-        ? `${names[i]}: ${cutName(b.kind)} · ${isKo ? '한쪽' : 'half'} ${cut(b.halfMm)} / ${lapCutNote(b, isKo)}`
+        ? `${names[i]}: ${cutName(b.kind)} · ${isKo ? '한쪽' : 'half'} ${cut(b.halfMm)} / ${isKo ? '테두리 제거' : 'flange removal'} ${cut(b.fullMm)} / ${lapCutNote(b, isKo)}`
         : b.kind === 'vcut'
         ? `${names[i]}: ${cutName(b.kind)} · ${isKo ? '한쪽' : 'half'} ${cut(b.halfMm)} / ${isKo ? '전체' : 'full'} ${cut(b.fullMm)} / ${isKo ? '깊이' : 'depth'} ${cut(b.depthMm)}`
         : `${names[i]}: ${cutName(b.kind)} · ${isKo ? '접은 뒤 틈' : 'gap after bending'} ${cut(b.fullMm)} / ${isKo ? '깊이' : 'depth'} ${cut(b.depthMm)}`)),

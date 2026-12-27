@@ -24,15 +24,17 @@ export function lapHoleWarning(hole: LapHole, units: TrayUnits, isKo: boolean): 
     return isKo ? '구멍이 레일 높이를 벗어납니다. 구멍 높이와 지름을 다시 확인하세요.'
       : 'The hole does not fit inside the rail height. Check the hole height and diameter.';
   }
-  // 올림한 값을 권해야 그대로 입력했을 때 경고가 사라진다
-  const up = hole.minHeightMm == null ? null
-    : units === 'metric' ? Math.ceil(hole.minHeightMm - 1e-6) : (Math.ceil((hole.minHeightMm / MM_PER_IN) * 16 - 1e-6) / 16) * MM_PER_IN;
-  const higher = up != null && up > hole.heightMm;
-  const fix = higher
-    ? (isKo ? `구멍 높이를 ${C(up)} 이상으로 올리거나 구멍 지름을 줄이세요.` : `Raise the hole to ${C(up)} or more, or use a smaller hole.`)
-    : hole.minHeightMm == null
+  // 권하는 값을 그대로 넣었을 때 경고가 사라지도록 최소는 올림, 최대는 내림 (1 mm · 1/16 in 단위).
+  // 반올림하고 나서 최소가 최대를 넘으면 자리가 없는 것으로 본다
+  const unit = units === 'metric' ? 1 : MM_PER_IN / 16;
+  const lo = hole.minHeightMm == null ? null : Math.ceil(hole.minHeightMm / unit - 1e-6) * unit;
+  const hi = Math.floor(hole.maxHeightMm / unit + 1e-6) * unit;
+  const noRoom = lo == null || lo > hi + 1e-6;
+  const fix = !noRoom && hole.heightMm < lo
+    ? (isKo ? `구멍 높이를 ${C(lo)} 이상으로 올리거나 구멍 지름을 줄이세요.` : `Raise the hole to ${C(lo)} or more, or use a smaller hole.`)
+    : noRoom
       ? (isKo ? '이 각도와 레일 높이에서는 구멍 지름을 줄이거나 연결판 방식을 쓰세요.' : 'At this angle and rail height, use a smaller hole or splice plates.')
-      : (isKo ? '구멍 높이를 낮추거나 구멍 지름을 줄이세요.' : 'Lower the hole or use a smaller one.');
+      : (isKo ? `구멍 높이를 ${C(hi)} 이하로 낮추거나 구멍 지름을 줄이세요.` : `Lower the hole to ${C(hi)} or less, or use a smaller hole.`);
   if (hole.status === 'cuts-slit') {
     return (isKo ? '구멍이 가운데 절단선에 걸립니다. ' : 'The hole runs into the center cut. ') + fix;
   }
