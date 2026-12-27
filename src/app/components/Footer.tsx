@@ -170,8 +170,9 @@ export default function Footer() {
         <div className="pt-8 border-t border-slate-200/60 dark:border-slate-800/60 flex flex-col md:flex-row items-center justify-between gap-8">
 
           <div className="flex flex-col md:flex-row items-center gap-4">
-            <p className="text-xs font-bold text-slate-400 dark:text-slate-600">
-              © {new Date().getFullYear()} Utility Hub. All rights reserved.
+            <p suppressHydrationWarning className="text-xs font-bold text-slate-400 dark:text-slate-600">
+              {/* 서버(UTC)와 브라우저가 새해에 다른 연도를 그리지 않게 한국 시간으로 맞춘다 */}
+              © {new Date().toLocaleDateString('en-US', { timeZone: 'Asia/Seoul', year: 'numeric' })} Utility Hub. All rights reserved.
             </p>
             <div className="hidden md:block h-3 w-px bg-slate-200 dark:bg-slate-800"></div>
             <div className="flex items-center gap-4">

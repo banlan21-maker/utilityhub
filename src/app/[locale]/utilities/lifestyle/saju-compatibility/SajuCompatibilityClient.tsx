@@ -227,7 +227,8 @@ const BIRTH_HOURS = [
   { value: 22, label: '亥時 (21:00~23:00)' },
 ];
 
-const currentYear = new Date().getFullYear();
+// 서버(UTC)와 브라우저의 연도가 새해 첫날 어긋나지 않게 한국 시간 기준
+const currentYear = new Date(Date.now() + 9 * 3600_000).getUTCFullYear();
 
 export default function SajuCompatibilityClient({ seo }: { seo?: React.ReactNode }) {
   const t = useTranslations('SajuCompat');

@@ -152,8 +152,15 @@ export default function AlbaPayClient({ initialYear }: { initialYear: number }) 
     const nowYear = Math.min(Math.max(kstYear(), years[0]), years[years.length - 1]);
     if (saved && typeof saved === 'object') {
       if (saved.mode === 'simple' || saved.mode === 'schedule') setMode(saved.mode);
-      if (typeof saved.year === 'number' && years.includes(saved.year)) setYear(saved.year); else setYear(nowYear);
-      if (typeof saved.wage === 'string') setWage(digits(saved.wage));
+      // 지난해에 저장된 연도는 올해로 올린다 (올해 들어와 직접 고른 지난 연도는 그대로 둔다)
+      const savedYear = typeof saved.year === 'number' && years.includes(saved.year) ? saved.year : nowYear;
+      const moved = savedYear < nowYear && saved.savedIn !== nowYear;
+      setYear(moved ? nowYear : savedYear);
+      if (typeof saved.wage === 'string') {
+        // 시급이 그 해 최저시급 그대로였으면 올해 최저시급으로 바꾼다
+        const wasMin = moved && Number(digits(saved.wage)) === basisFor(savedYear).minWage?.value;
+        setWage(wasMin ? String(basisFor(nowYear).minWage?.value ?? '') : digits(saved.wage));
+      }
       if (typeof saved.hours === 'string') setHours(decimal(saved.hours));
       if (typeof saved.daysPerWeek === 'number') setDaysPerWeek(Math.min(7, Math.max(1, saved.daysPerWeek)));
       if (Array.isArray(saved.days) && saved.days.length === 7) setDays(saved.days as DayInput[]);
@@ -169,9 +176,9 @@ export default function AlbaPayClient({ initialYear }: { initialYear: number }) 
   useEffect(() => {
     if (!loaded.current) return;
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ mode, year, wage, hours, daysPerWeek, days, fivePlus, deduction }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ mode, year, savedIn: Math.min(kstYear(), years[years.length - 1]), wage, hours, daysPerWeek, days, fivePlus, deduction }));
     } catch { /* 저장 실패해도 계산은 그대로 */ }
-  }, [mode, year, wage, hours, daysPerWeek, days, fivePlus, deduction]);
+  }, [mode, year, years, wage, hours, daysPerWeek, days, fivePlus, deduction]);
 
   const basis = useMemo(() => basisFor(year), [year]);
   const minWage = basis.minWage?.value ?? 0;

@@ -13,6 +13,7 @@ export interface ChangeEntry {
 }
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-27', type: 'fix', href: '/utilities/finance/alba-pay-calc', ko: '알바 급여·주휴수당 계산기 — 전에 쓰던 사람도 해가 바뀌면 새해 최저시급으로 자동으로 넘어가게 수정', en: 'Part-Time Pay Calculator — returning users now move to the new year’s minimum wage automatically' },
   { date: '2026-12-27', type: 'update', href: '/utilities/utility/cable-tray-calc', ko: '케이블 트레이 가공 계산기 — 연결판 없이 레일을 겹쳐 볼트로 조이는 방식 추가: 테두리 제거 폭, 볼트 구멍 위치, 절단선 간격과 3D 작업 순서', en: 'Cable Tray Bend Calculator — new overlap-and-bolt option for ladder tray: flange removal, bolt hole positions, cut spacing and 3D steps' },
   { date: '2026-12-27', type: 'update', href: '/utilities/finance/freelance-rate-calculator', ko: '프리랜서 단가 계산기 — 세금을 내고도 목표 금액이 실제로 남도록 총수입을 역산하는 방식으로 변경', en: 'Freelance Rate Calculator — now solves for the gross income that really leaves your target after tax' },
   { date: '2026-12-27', type: 'fix', href: '/utilities/finance/freelance-rate-calculator', ko: '프리랜서 단가 계산기 — 한국 건강보험료율 7.19%, 미국 2026년 표준공제·세율로 갱신하고 고소득 자영업세 상한 반영', en: 'Freelance Rate Calculator — updated to 2026 US brackets and deduction, Social Security cap, and the current Korean health rate' },
