@@ -108,7 +108,7 @@ export default function Footer() {
                     {group.links.map((link, lIdx) => (
                       <li key={lIdx}>
                         <Link
-                          href={link.href as any}
+                          href={link.href as React.ComponentProps<typeof Link>['href']}
                           className="flex items-center gap-2.5 text-sm text-slate-600 dark:text-slate-400 hover:text-violet-600 dark:hover:text-violet-400 transition-all duration-200 group"
                         >
                           <span className="text-slate-400 dark:text-slate-600 group-hover:text-violet-500 transition-colors">
@@ -141,7 +141,7 @@ export default function Footer() {
                         </a>
                       ) : (
                         <Link
-                          href={link.href as any}
+                          href={link.href as React.ComponentProps<typeof Link>['href']}
                           className="flex items-center gap-2 text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-violet-600 dark:hover:text-violet-400 transition-all"
                         >
                           {isKo ? link.labelKo : link.labelEn}

@@ -74,7 +74,7 @@ export default function PdfMaskingClient({ seo }: { seo?: React.ReactNode }) {
             canvasContext: context,
             viewport: viewport,
             canvas: canvas,
-          } as any).promise;
+          }).promise;
 
           pageImages.push(canvas.toDataURL('image/png'));
         }
@@ -82,7 +82,7 @@ export default function PdfMaskingClient({ seo }: { seo?: React.ReactNode }) {
         // 텍스트 추출
         const textContent = await page.getTextContent();
         const pageText = textContent.items
-          .map((item: any) => item.str)
+          .map((item) => 'str' in item ? item.str : undefined)
           .join(' ');
 
         // 개인정보 패턴 탐지
@@ -92,7 +92,7 @@ export default function PdfMaskingClient({ seo }: { seo?: React.ReactNode }) {
             if (match[0]) {
               detected.push({
                 id: Math.random().toString(36).substr(2, 9),
-                type: type as any,
+                type: type as DetectedInfo['type'],
                 text: match[0],
                 page: i,
                 position: { x: 0, y: 0, width: 0, height: 0 },

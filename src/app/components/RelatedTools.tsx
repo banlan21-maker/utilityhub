@@ -39,7 +39,7 @@ export default function RelatedTools({ toolId, limit = 6 }: RelatedToolsProps) {
         {tools.map(tool => (
           <Link
             key={tool.id}
-            href={`/${tool.id}` as any}
+            href={`/${tool.id}` as React.ComponentProps<typeof Link>['href']}
             style={{ textDecoration: 'none' }}
           >
             <div

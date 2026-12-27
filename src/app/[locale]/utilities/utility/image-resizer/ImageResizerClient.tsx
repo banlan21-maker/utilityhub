@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useCallback, useEffect } from 'react';
+import type { ReactCropperElement } from 'react-cropper';
 import dynamic from 'next/dynamic';
 import { useLocale } from 'next-intl';
 import { Crop } from 'lucide-react';
@@ -58,7 +59,7 @@ export default function ImageResizerClient({ seo }: { seo?: React.ReactNode }) {
   const isKo = locale === 'ko';
 
   const inputRef = useRef<HTMLInputElement>(null);
-  const cropperRef = useRef<any>(null);
+  const cropperRef = useRef<ReactCropperElement>(null);
 
   const [src, setSrc] = useState('');
   const [dragging, setDragging] = useState(false);
@@ -72,7 +73,7 @@ export default function ImageResizerClient({ seo }: { seo?: React.ReactNode }) {
   const [outputFormat, setOutputFormat] = useState<OutputFormat>('jpeg');
   const [quality, setQuality] = useState(0.9);
 
-  const getCropper = () => cropperRef.current?.cropper as any;
+  const getCropper = () => cropperRef.current?.cropper;
 
   // ── File handling ─────────────────────────────────────────────────────────
 

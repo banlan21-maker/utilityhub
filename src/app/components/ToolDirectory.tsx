@@ -29,12 +29,12 @@ export default async function ToolDirectory({ locale }: { locale: string }) {
           return (
             <div key={cat} className={s.group}>
               <h3 className={s.groupTitle}>
-                <Link href={`/utilities/${cat}` as any}>{catT(cat)}</Link>
+                <Link href={`/utilities/${cat}` as React.ComponentProps<typeof Link>['href']}>{catT(cat)}</Link>
               </h3>
               <ul className={s.list}>
                 {list.map(tool => (
                   <li key={tool.slug}>
-                    <Link href={tool.href as any} className={s.link}>
+                    <Link href={tool.href as React.ComponentProps<typeof Link>['href']} className={s.link}>
                       {isKo ? (tool.nameKo ?? tool.slug) : (tool.nameEn ?? tool.slug)}
                     </Link>
                   </li>

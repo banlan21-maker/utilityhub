@@ -14,7 +14,7 @@ export default function Step1FileUpload({ onComplete }: Step1FileUploadProps) {
   const t = useTranslations('SmartExcelMapper');
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [allRows, setAllRows] = useState<any[][] | null>(null);
+  const [allRows, setAllRows] = useState<string[][] | null>(null);
   const [fileName, setFileName] = useState<string>('');
   const [sheetName, setSheetName] = useState<string>('');
   const [headerRowIndex, setHeaderRowIndex] = useState<number>(1);
@@ -35,7 +35,7 @@ export default function Step1FileUpload({ onComplete }: Step1FileUploadProps) {
       const worksheet = workbook.Sheets[firstSheetName];
 
       // Convert to array of arrays (include all rows, including empty ones for now)
-      const jsonData: any[][] = XLSX.utils.sheet_to_json(worksheet, {
+      const jsonData: string[][] = XLSX.utils.sheet_to_json(worksheet, {
         header: 1,
         defval: '', // Default value for empty cells
         raw: false, // Convert everything to strings
@@ -94,7 +94,7 @@ export default function Step1FileUpload({ onComplete }: Step1FileUploadProps) {
     }
 
     // Extract headers and data rows
-    const headers = allRows[headerRowIndex - 1].map((h: any) => String(h || '').trim());
+    const headers = allRows[headerRowIndex - 1].map((h) => String(h || '').trim());
     const dataRows = allRows.slice(dataStartRowIndex - 1).filter((row) => {
       // Filter out completely empty rows
       return row.some((cell) => cell !== '' && cell != null);

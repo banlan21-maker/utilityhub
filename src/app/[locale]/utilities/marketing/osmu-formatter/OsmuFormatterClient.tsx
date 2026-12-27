@@ -180,11 +180,9 @@ export default function OsmuFormatterClient({ seo }: { seo?: React.ReactNode }) 
   const copy = (text: string) => {
     navigator.clipboard.writeText(text);
     // Simple toast would be better, but native alert for now
-    // eslint-disable-next-line no-alert
   };
 
   const clear = () => {
-    // eslint-disable-next-line no-alert
     if (confirm(isKo ? '내용을 모두 지우시겠습니까?' : 'Clear all content?')) {
       setOriginalText('');
       localStorage.removeItem('osmu-draft');
@@ -216,7 +214,11 @@ export default function OsmuFormatterClient({ seo }: { seo?: React.ReactNode }) 
           <textarea
             className={`${ui.input} ${s.osmu_textarea}`}
             value={originalText}
-            onChange={(e) => setOriginalText(e.target.value)}
+            onChange={(e) => {
+              setOriginalText(e.target.value);
+              // 직접 다 지운 경우 저장된 초안도 지운다 (안 지우면 새로고침 때 되살아난다)
+              if (!e.target.value) localStorage.removeItem('osmu-draft');
+            }}
             placeholder={isKo
               ? '뉴스레터, 블로그 원고, 또는 긴 생각들을 이곳에 적어보세요...'
               : 'Paste your blog post, newsletter, or long-form thoughts here...'}

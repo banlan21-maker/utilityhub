@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { visitDaily, visitTop, type TopRow } from '@/lib/admin/data';
+import { visitDaily, visitRowsExcept, visitTop, type TopRow } from '@/lib/admin/data';
+import { aggDaily, aggTop, type VisitDim } from '@/lib/admin/visitAgg';
 import { setupStatus } from '@/lib/admin/db';
 import { PageHead, SetupGuide, fmt } from '../ui';
 import BarChart from '../BarChart';
@@ -12,13 +13,46 @@ const RANGES = [7, 30, 90] as const;
 const USAGE_SINCE = '2026-12-10';
 const COUNTRY: Record<string, string> = { KR: '한국', US: '미국', JP: '일본', CN: '중국', VN: '베트남', IN: '인도', GB: '영국', CA: '캐나다', DE: '독일', AU: '호주', PH: '필리핀', SG: '싱가포르', TW: '대만', '?': '알 수 없음' };
 
-export default async function Stats({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
-  const d = Number((await searchParams).d);
+/** 봇으로 의심되지만 확인되지 않은 나라 — 기본 화면에서는 빼지 않고, 뺀 숫자를 따로 볼 수 있게만 한다 */
+const SUSPECT = ['CN', 'SG'] as const;
+
+/** 나라를 뺀 통계. 기록을 한 번만 읽어 화면에 필요한 표를 모두 만든다 */
+async function filteredStats(days: number, usageDays: number) {
+  const res = await visitRowsExcept(days, SUSPECT);
+  if (!res.ok) return { error: res, truncated: false };
+  const { rows, truncated } = res.data;
+  const since = Date.now() - usageDays * 86400_000;
+  const usageRows = rows.filter((r) => Date.parse(r.created_at) >= since);
+  const top = (dim: VisitDim, lim: number, from = rows) => ({ ok: true as const, data: aggTop(from, dim, lim) });
+  return {
+    truncated,
+    data: [
+      { ok: true as const, data: aggDaily(rows) },
+      top('path', 30), top('referrer', 15), top('country', 12), top('device', 5), top('locale', 5), top('event', 20),
+      top('path', 500, usageRows), top('event', 500, usageRows),
+    ] as const,
+  };
+}
+
+export default async function Stats({ searchParams }: { searchParams: Promise<{ d?: string; x?: string }> }) {
+  const params = await searchParams;
+  const d = Number(params.d);
+  const exclude = params.x === 'cnsg';
   const days = (RANGES as readonly number[]).includes(d) ? d : 30;
   // 사용률의 분모(방문자)와 분자(사용)가 같은 기간이 되게, 기록 시작 전 날짜는 빼고 센다
   const sinceDays = Math.floor((Date.parse(kstToday()) - Date.parse(USAGE_SINCE)) / 86400_000) + 1;
   const usageDays = Math.max(1, Math.min(days, sinceDays));
-  const [daily, pages, refs, countries, devices, locales, events, allPages, usageEvents] = await Promise.all([
+  const filtered = exclude ? await filteredStats(days, usageDays) : null;
+  if (filtered?.error) {
+    return (
+      <>
+        <PageHead title="방문 통계" sub="중국·싱가포르를 뺀 기록을 읽지 못했습니다." />
+        <p className={s.errorText}>{filtered.error.error}</p>
+        <Link href={`/admin/stats?d=${days}`} className={s.btn}>전체 보기로 돌아가기</Link>
+      </>
+    );
+  }
+  const [daily, pages, refs, countries, devices, locales, events, allPages, usageEvents] = filtered?.data ?? await Promise.all([
     visitDaily(days),
     visitTop(days, 'path', 30),
     visitTop(days, 'referrer', 15),
@@ -52,9 +86,19 @@ export default async function Stats({ searchParams }: { searchParams: Promise<{ 
       <PageHead title="방문 통계" sub="사이트 자체 기록 — 봇 제외, IP·쿠키 저장 없음. 방문자 수는 날마다 따로 세어 더한 값입니다." />
       <div className={s.tabs}>
         {RANGES.map((r) => (
-          <Link key={r} href={`/admin/stats?d=${r}`} className={`${s.tab} ${r === days ? s.tabOn : ''}`}>최근 {r}일</Link>
+          <Link key={r} href={`/admin/stats?d=${r}${exclude ? '&x=cnsg' : ''}`} className={`${s.tab} ${r === days ? s.tabOn : ''}`}>최근 {r}일</Link>
         ))}
       </div>
+      <div className={s.tabs}>
+        <Link href={`/admin/stats?d=${days}`} className={`${s.tab} ${exclude ? '' : s.tabOn}`}>모든 나라</Link>
+        <Link href={`/admin/stats?d=${days}&x=cnsg`} className={`${s.tab} ${exclude ? s.tabOn : ''}`}>중국·싱가포르 제외</Link>
+      </div>
+      {exclude && (
+        <p className={s.cardNote} style={{ marginBottom: '1rem' }}>
+          봇으로 의심되는 두 나라를 뺀 숫자입니다. 봇인지는 확인되지 않았고 실제 방문자도 함께 빠집니다.
+          {filtered?.truncated && ' 기록이 많아 오래된 일부는 들어 있지 않습니다.'}
+        </p>
+      )}
 
       <div className={`${s.grid} ${s.cols4}`} style={{ marginBottom: '1rem' }}>
         <Tile label="페이지 조회" value={fmt(views)} sub={`하루 평균 ${fmt(Math.round(views / days))}`} />

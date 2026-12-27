@@ -30,6 +30,7 @@ const L = {
     best: '이 상황 최선의 선택!',
     usageNote: '챙길 수 있던 캐릭터 보너스 중 실제로 챙긴 비율',
     share: '📤 공유하기',
+    newDay: '🎬 새 캐릭터가 나왔어요 — 오늘 게임 하기',
     grades: [
       '선택이 캐릭터와도, 상황과도 엇박자였어요. 내일 새 캐릭터로 다시 도전해 보세요!',
       '아쉬워요. 상황을 한 번 더 읽고, 내 캐릭터라면 어떻게 할지 떠올려 보세요.',
@@ -47,6 +48,7 @@ const L = {
     best: 'The best choice here!',
     usageNote: 'Share of the available character bonus you actually collected',
     share: '📤 Share',
+    newDay: "🎬 A new character is out — play today's game",
     grades: [
       "Your choices fit neither the character nor the situation. A new character awaits tomorrow!",
       'Not quite. Read the situation once more and ask what your character would do.',
@@ -86,32 +88,49 @@ export default function PersonaBuildClient({ seo }: { seo?: React.ReactNode }) {
   const available = useRef<number[]>([]);
 
   const [timeLeft, setTimeLeft] = useState<string>('');
+  /** 자정을 넘겨 끝낸 판 — 결과는 그대로 두고 오늘 게임으로 가는 버튼을 보인다 */
+  const [newDay, setNewDay] = useState(false);
   const [canShare, setCanShare] = useState(false);
 
   // 오늘의 캐릭터·미션·선택지 순서 (날짜가 같으면 누구에게나 같다)
-  const { character, mission, order } = useMemo(() => dailySetup(), []);
+  const [day, setDay] = useState(() => dailySeed());
+  const { character, mission, order } = useMemo(() => dailySetup(day), [day]);
   const situation = mission.situations[step];
   const scored = useMemo(() => scoreSituation(situation, character), [situation, character]);
 
   // ── 저장된 오늘 결과 확인 (브라우저 저장소는 useEffect 안에서만) ──
-  useEffect(() => {
-    setCanShare(typeof navigator !== 'undefined' && typeof navigator.share === 'function');
+  const openToday = useCallback(() => {
+    const today = dailySeed();
+    setDay(today);
+    setNewDay(false);
     try {
-      const raw = localStorage.getItem(`persona_${dailySeed()}`);
+      const raw = localStorage.getItem(`persona_${today}`);
       if (raw) {
         setSaved(JSON.parse(raw) as SavedResult);
         setGameState('result');
-      } else {
-        setGameState('start');
+        return;
       }
     } catch {
-      setGameState('start');
+      // 저장된 값이 깨졌으면 지우고 새로 시작
+      try { localStorage.removeItem(`persona_${today}`); } catch { /* 저장소를 못 쓰는 브라우저 */ }
     }
+    setSaved(null);
+    setGameState('start');
   }, []);
+
+  useEffect(() => {
+    setCanShare(typeof navigator !== 'undefined' && typeof navigator.share === 'function');
+    openToday();
+  }, [openToday]);
 
   // ── 다음 캐릭터까지 남은 시간 ──
   useEffect(() => {
-    if (gameState !== 'result') return;
+    if (gameState !== 'result' && gameState !== 'start') return;
+    // 자정을 넘겨 막 끝낸 판이면 결과를 바로 치우지 않는다
+    if (gameState === 'result' && dailySeed() !== day) {
+      setNewDay(true);
+      return;
+    }
     const calcTimeLeft = (): string => {
       const now = new Date();
       const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
@@ -124,11 +143,19 @@ export default function PersonaBuildClient({ seo }: { seo?: React.ReactNode }) {
       return `${h}${t('countdown_h')} ${m}${t('countdown_m')} ${sec}${t('countdown_s')}`;
     };
     setTimeLeft(calcTimeLeft());
-    const timer = setInterval(() => setTimeLeft(calcTimeLeft()), 1000);
+    const timer = setInterval(() => {
+      // 시작·결과 화면을 켜 둔 채 한국 자정이 지나면 새 캐릭터로 바꾼다
+      if (dailySeed() !== day) openToday();
+      else setTimeLeft(calcTimeLeft());
+    }, 1000);
     return () => clearInterval(timer);
-  }, [gameState, t]);
+  }, [gameState, day, t, openToday]);
 
   const handleStart = () => {
+    // 날짜가 바뀌었거나 다른 탭에서 오늘 판을 이미 끝냈으면 오늘 상태를 다시 불러온다
+    let played = false;
+    try { played = localStorage.getItem(`persona_${day}`) !== null; } catch { /* 저장소를 못 쓰면 그냥 시작 */ }
+    if (played || dailySeed() !== day) { openToday(); return; }
     setStep(0);
     setScore(0);
     setPickedIdx(null);
@@ -155,7 +182,7 @@ export default function PersonaBuildClient({ seo }: { seo?: React.ReactNode }) {
             missionId: mission.id,
             completedAt: new Date().toISOString(),
           };
-          try { localStorage.setItem(`persona_${dailySeed()}`, JSON.stringify(result)); } catch { /* 저장 못 해도 결과는 보여 준다 */ }
+          try { localStorage.setItem(`persona_${day}`, JSON.stringify(result)); } catch { /* 저장 못 해도 결과는 보여 준다 */ }
           setSaved(result);
           setGameState('result');
         } else {
@@ -164,7 +191,7 @@ export default function PersonaBuildClient({ seo }: { seo?: React.ReactNode }) {
         }
       }, REVEAL_MS);
     },
-    [character, mission, pickedIdx, score, scored, step],
+    [character, day, mission, pickedIdx, score, scored, step],
   );
 
   const cardName = (c: Card) => (isKo ? c.ko : c.en);
@@ -357,7 +384,9 @@ export default function PersonaBuildClient({ seo }: { seo?: React.ReactNode }) {
             </button>
           </div>
 
-          {timeLeft && (
+          {newDay ? (
+            <button className={`${ui.button} ${ui.primary} ${ui.lg} ${ui.block}`} onClick={openToday}>{tx.newDay}</button>
+          ) : timeLeft && (
             <div className={s.countdown}>
               ⏰ {t('countdown_prefix')} {timeLeft}
             </div>

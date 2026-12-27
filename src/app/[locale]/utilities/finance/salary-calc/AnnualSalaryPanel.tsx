@@ -28,6 +28,18 @@ function Stepper({ value, min, max, onChange, unit, label }: {
   );
 }
 
+const Row = ({ label, value, sub, minus }: { label: string; value: number; sub?: string; minus?: boolean }) => (
+  <div className={s.sal_receipt_row}>
+    <span className={s.sal_row_label}>
+      {label}
+      {sub && <span style={{ display: 'block', fontSize: '0.65rem', opacity: 0.7 }}>{sub}</span>}
+    </span>
+    <span className={s.sal_row_value} style={minus ? { color: 'var(--text-secondary)' } : undefined}>
+      {minus ? `-${won(value)}` : won(value)}
+    </span>
+  </div>
+);
+
 export default function AnnualSalaryPanel({ isKo, year }: { isKo: boolean; year: number }) {
   const INS = krInsurance(year);
   const [basis, setBasis] = useState<Basis>('annual');
@@ -47,18 +59,6 @@ export default function AnnualSalaryPanel({ isKo, year }: { isKo: boolean; year:
     const n = digitsOnly(e.target.value);
     setter(n ? n.toLocaleString('ko-KR') : '');
   };
-
-  const Row = ({ label, value, sub, minus }: { label: string; value: number; sub?: string; minus?: boolean }) => (
-    <div className={s.sal_receipt_row}>
-      <span className={s.sal_row_label}>
-        {label}
-        {sub && <span style={{ display: 'block', fontSize: '0.65rem', opacity: 0.7 }}>{sub}</span>}
-      </span>
-      <span className={s.sal_row_value} style={minus ? { color: 'var(--text-secondary)' } : undefined}>
-        {minus ? `-${won(value)}` : won(value)}
-      </span>
-    </div>
-  );
 
   const T = isKo ? {
     basis: '입력 기준', annual: '연봉', monthly: '월급(세전)',

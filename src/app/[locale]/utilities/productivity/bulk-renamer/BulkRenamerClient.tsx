@@ -37,6 +37,12 @@ type NumPos = 'prefix' | 'suffix';
 type SortMode = 'original' | 'name' | 'date';
 type Resolution = 'skip' | 'replace' | 'keepboth';
 
+type SaveDirectory = FileSystemDirectoryHandle & {
+  queryPermission?: (options: { mode: 'readwrite' }) => Promise<PermissionState>;
+  requestPermission: (options: { mode: 'readwrite' }) => Promise<PermissionState>;
+  __conflictSet?: Set<string>;
+};
+
 interface FileItem {
   id: string;
   file: File;
@@ -67,12 +73,10 @@ function titleCase(str: string): string {
 function normalizeName(name: string): { out: string; changed: boolean } {
   const { base, ext } = splitName(name);
   let nb = base.replace(/[\\/:*?"<>|]/g, '_');
-  // eslint-disable-next-line no-control-regex
   nb = nb.replace(/[\x00-\x1f]/g, '');
   nb = nb.replace(/[ .]+$/, '');
   if (RESERVED.has(nb.toUpperCase())) nb = nb + '_';
   if (nb === '') nb = 'unnamed';
-  // eslint-disable-next-line no-control-regex
   const ne = ext.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_');
   const changed = nb !== base || ne !== ext;
   return { out: nb + ne, changed };
@@ -135,7 +139,7 @@ export default function BulkRenamerClient({ seo }: { seo?: React.ReactNode }) {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
-  const dirHandleRef = useRef<unknown>(null);
+  const dirHandleRef = useRef<SaveDirectory | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -317,7 +321,7 @@ export default function BulkRenamerClient({ seo }: { seo?: React.ReactNode }) {
 
   // ── folder save ──
   const performWrite = useCallback(
-    async (dirHandle: any, conflictSet: Set<string>, resolution: Resolution | null) => {
+    async (dirHandle: FileSystemDirectoryHandle, conflictSet: Set<string>, resolution: Resolution | null) => {
       setIsProcessing(true);
       setProgress({ done: 0, total: results.length });
       const byId = new Map(files.map((f) => [f.id, f.file]));
@@ -368,7 +372,9 @@ export default function BulkRenamerClient({ seo }: { seo?: React.ReactNode }) {
   const saveToFolder = useCallback(async () => {
     if (isProcessing || results.length === 0 || !supportsFolder) return;
     try {
-      const dirHandle = await (window as any).showDirectoryPicker({ mode: 'readwrite' });
+      const dirHandle = await (window as typeof window & {
+        showDirectoryPicker(options: { mode: 'readwrite' }): Promise<SaveDirectory>;
+      }).showDirectoryPicker({ mode: 'readwrite' });
       // permission guard
       if (dirHandle.queryPermission) {
         const perm = await dirHandle.queryPermission({ mode: 'readwrite' });
@@ -395,7 +401,7 @@ export default function BulkRenamerClient({ seo }: { seo?: React.ReactNode }) {
 
       if (conflictSet.size > 0) {
         // stash and open modal
-        (dirHandleRef.current as any).__conflictSet = conflictSet;
+        dirHandleRef.current.__conflictSet = conflictSet;
         setOverwrite({ count: conflictSet.size });
         return;
       }
@@ -411,7 +417,7 @@ export default function BulkRenamerClient({ seo }: { seo?: React.ReactNode }) {
 
   const resolveOverwrite = useCallback(
     (resolution: Resolution) => {
-      const dirHandle = dirHandleRef.current as any;
+      const dirHandle = dirHandleRef.current;
       if (!dirHandle) return;
       const conflictSet: Set<string> = dirHandle.__conflictSet || new Set();
       performWrite(dirHandle, conflictSet, resolution);

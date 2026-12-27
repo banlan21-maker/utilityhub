@@ -75,7 +75,7 @@ export default function ImageProcessorClient({ seo }: { seo?: React.ReactNode })
         maxWidthOrHeight: maxW,
         useWebWorker: true,
         initialQuality: q,
-        fileType: file.type as any,
+        fileType: file.type,
       });
       const url = URL.createObjectURL(result);
       const dims = await getImageDimensions(result);

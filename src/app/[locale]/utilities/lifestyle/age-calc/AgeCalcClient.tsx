@@ -318,7 +318,7 @@ export default function AgeCalcClient({ seo }: { seo?: React.ReactNode }) {
             <div className={`${ui.notice} ${ui.blue}`} style={{ marginTop: '0.5rem' }}>
               <p style={{ fontSize: '0.8rem', margin: 0 }}>
                 {isKo ? (
-                  <>ℹ️ <strong>만나이 통일법 (2023.6.28 시행)</strong> — 공공·행정·법령 문서에서 모두 '만 나이' 기준을 사용합니다. 단, 병역·연금 등 일부 법률은 별도 기준을 적용할 수 있습니다.</>
+                  <>ℹ️ <strong>만나이 통일법 (2023.6.28 시행)</strong> — 공공·행정·법령 문서에서 모두 &apos;만 나이&apos; 기준을 사용합니다. 단, 병역·연금 등 일부 법률은 별도 기준을 적용할 수 있습니다.</>
                 ) : (
                   <>ℹ️ <strong>Age Unification Act (effective June 28, 2023)</strong> — Public, administrative, and legal documents in Korea now all use international age. However, some laws such as military service and pensions may still apply their own standards.</>
                 )}

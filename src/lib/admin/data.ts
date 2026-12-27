@@ -2,6 +2,7 @@
 import 'server-only';
 import { adminDb } from './db';
 import type { AuditResult } from './audit';
+import type { VisitRow } from './visitAgg';
 
 export interface DailyRow { day: string; views: number; visitors: number }
 export interface TopRow { key: string; views: number; visitors: number }
@@ -36,6 +37,37 @@ export async function visitTop(days: number, dim: 'path' | 'referrer' | 'country
   const { data, error } = await db.rpc('admin_top', { days, dim, lim });
   if (error) return { ok: false, error: err(error, '조회 실패') };
   return { ok: true, data: (data ?? []).map((r: TopRow) => ({ key: r.key, views: Number(r.views), visitors: Number(r.visitors) })) };
+}
+
+const PAGE = 1000;
+const MAX_PAGES = 30;
+
+/**
+ * 방문 기록 원본에서 일부 나라를 뺀 행 — 나라를 빼는 DB 함수가 없어 직접 읽어 모은다.
+ * 나라를 모르는 기록(null)은 남긴다. 상한에 닿으면 truncated = true (오래된 기록이 빠짐).
+ */
+export async function visitRowsExcept(days: number, countries: readonly string[]): Promise<Res<{ rows: VisitRow[]; truncated: boolean }>> {
+  const db = adminDb();
+  if (!db) return { ok: false, error: 'no-key' };
+  const since = new Date(Date.now() - days * 86400_000).toISOString();
+  const rows: VisitRow[] = [];
+  let before: number | null = null;
+  for (let i = 0; i < MAX_PAGES; i++) {
+    let q = db.from('page_views')
+      .select('id,created_at,path,locale,referrer,country,device,visitor,kind,event')
+      .gte('created_at', since)
+      .order('id', { ascending: false })
+      .limit(PAGE);
+    if (before !== null) q = q.lt('id', before);
+    const { data, error } = await q;
+    if (error) return { ok: false, error: err(error, '조회 실패') };
+    const page = (data ?? []) as (VisitRow & { id: number })[];
+    // 서버가 한 번에 주는 행 수 설정이 더 작을 수 있어, 빈 쪽이 나올 때까지 읽는다
+    if (!page.length) return { ok: true, data: { rows, truncated: false } };
+    for (const r of page) if (!r.country || !countries.includes(r.country)) rows.push(r);
+    before = page[page.length - 1].id;
+  }
+  return { ok: true, data: { rows, truncated: true } };
 }
 
 export async function feedbackList(): Promise<Res<FeedbackRow[]>> {

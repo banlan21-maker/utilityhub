@@ -146,7 +146,7 @@ export default function HomeContent({ toolCounts, totalTools, live, directory }:
             {CATEGORIES.map((cat, i) => (
               <Link
                 key={cat.id}
-                href={`/utilities/${cat.id}` as any}
+                href={`/utilities/${cat.id}` as React.ComponentProps<typeof Link>['href']}
                 className={styles.categoryCard}
                 style={{ '--cat-color': cat.color, animationDelay: `${i * 55}ms` } as React.CSSProperties}
               >

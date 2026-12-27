@@ -267,7 +267,7 @@ export default function Step2Mapping({ parsedData, onComplete, onBack }: Step2Ma
                   <span style={{ color: 'var(--text-secondary)', margin: '0 0.5rem' }}>←</span>
                   {rule.type === 'fixed' ? (
                     <span style={{ color: 'var(--text-primary)' }}>
-                      {t('fixedValue')}: <strong>"{rule.fixedValue}"</strong>
+                      {t('fixedValue')}: <strong>&quot;{rule.fixedValue}&quot;</strong>
                     </span>
                   ) : (
                     <span style={{ color: 'var(--text-primary)' }}>

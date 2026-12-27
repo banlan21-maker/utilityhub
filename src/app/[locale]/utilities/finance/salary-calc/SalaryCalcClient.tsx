@@ -120,6 +120,19 @@ function MultiplierPicker({ value, onChange }: { value: number; onChange: (v: nu
   );
 }
 
+/* ─── Receipt rows helper ─── */
+const ReceiptRow = ({
+  label, value, color, sub,
+}: { label: string; value: string; color?: string; sub?: string }) => (
+  <div className={s.sal_receipt_row}>
+    <span className={s.sal_row_label} style={color ? { color } : undefined}>
+      {label}
+      {sub && <span style={{ display: 'block', fontSize: '0.65rem', opacity: 0.7 }}>{sub}</span>}
+    </span>
+    <span className={s.sal_row_value} style={color ? { color } : undefined}>{value}</span>
+  </div>
+);
+
 /* ─── Main Component ─── */
 
 export default function SalaryCalcClient({ seo, initialYear }: { seo?: React.ReactNode; initialYear: number }) {
@@ -196,19 +209,6 @@ export default function SalaryCalcClient({ seo, initialYear }: { seo?: React.Rea
     setTimeout(() => setCopied(false), 2000);
   };
 
-
-  /* ─── Receipt rows helper ─── */
-  const ReceiptRow = ({
-    label, value, color, sub,
-  }: { label: string; value: string; color?: string; sub?: string }) => (
-    <div className={s.sal_receipt_row}>
-      <span className={s.sal_row_label} style={color ? { color } : undefined}>
-        {label}
-        {sub && <span style={{ display: 'block', fontSize: '0.65rem', opacity: 0.7 }}>{sub}</span>}
-      </span>
-      <span className={s.sal_row_value} style={color ? { color } : undefined}>{value}</span>
-    </div>
-  );
 
   return (
     <div className={s.sal_container}>

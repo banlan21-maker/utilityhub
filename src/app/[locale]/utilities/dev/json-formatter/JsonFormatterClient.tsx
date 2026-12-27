@@ -48,7 +48,7 @@ function TreeNode({ data, depth = 0 }: { data: unknown; depth?: number }) {
   if (data === null) return <span style={{ color: '#f87171' }}>null</span>;
   if (typeof data === 'boolean') return <span style={{ color: '#fbbf24' }}>{String(data)}</span>;
   if (typeof data === 'number') return <span style={{ color: '#c084fc' }}>{data}</span>;
-  if (typeof data === 'string') return <span style={{ color: '#86efac' }}>"{data}"</span>;
+  if (typeof data === 'string') return <span style={{ color: '#86efac' }}>&quot;{data}&quot;</span>;
 
   if (Array.isArray(data)) {
     if (data.length === 0) return <span style={{ color: 'var(--text-muted)' }}>[]</span>;
@@ -82,7 +82,7 @@ function TreeNode({ data, depth = 0 }: { data: unknown; depth?: number }) {
           <div style={{ marginLeft: indent + 16 }}>
             {keys.map((key, i) => (
               <div key={key} style={{ padding: '1px 0' }}>
-                <span style={{ color: '#93c5fd' }}>"{key}"</span>
+                <span style={{ color: '#93c5fd' }}>&quot;{key}&quot;</span>
                 <span style={{ color: 'var(--text-muted)' }}>: </span>
                 <TreeNode data={(data as Record<string, unknown>)[key]} depth={depth + 1} />
                 {i < keys.length - 1 && <span style={{ color: 'var(--text-muted)' }}>,</span>}

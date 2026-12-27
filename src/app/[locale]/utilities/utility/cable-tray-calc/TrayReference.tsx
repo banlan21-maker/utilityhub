@@ -35,14 +35,14 @@ export default function TrayReference({ locale }: { locale: string }) {
 
   return (
     <section className={r.ref} aria-labelledby="tray-ref">
-      <h2 id="tray-ref">{ko ? '케이블 트레이 꺾임 기준표 — V-컷 폭·일자 절개 틈·오프셋 배수' : 'Cable tray bend chart: V-cut widths, slit gaps and offset multipliers'}</h2>
+      <h2 id="tray-ref">{ko ? '케이블 트레이 꺾임 기준표 — V-컷 폭·일자 절개 틈·오프셋 배수' : 'Cable tray bend formula and chart: V-cut widths and slit gaps'}</h2>
       <p>
         {ko
           ? <>현장에서 직선 트레이를 잘라 접어 오르막·내리막·오프셋을 만들 때, 레일이 겹치는 쪽은 V자로 잘라 내고(V-컷) 벌어지는 쪽은 일자로 절개한 뒤 틈을 연결판으로 덮습니다.
             V-컷 전체 폭은 <code>2 × 기준 치수 × tan(각도 ÷ 2)</code>, 일자 절개를 접은 뒤 생기는 틈은 <code>2 × 기준 치수 × sin(각도 ÷ 2)</code>입니다.
             상하 꺾임의 기준 치수는 측면 레일 높이, 좌우 꺾임(오프셋)은 트레이 폭입니다. 예를 들어 레일 높이 {ex.h}mm를 {ex.a}° 꺾으면 V-컷 폭은 {cell(exV)}mm, 반대쪽 일자 절개의 틈은 {cell(exS)}mm입니다.</>
           : <>When you field-bend straight cable tray into a rise, drop or offset, the side that closes up gets a V-cut and the side that opens is slit straight and covered with a splice plate.
-            The full V-cut width is <code>2 × reference size × tan(angle ÷ 2)</code> and the gap a slit opens to is <code>2 × reference size × sin(angle ÷ 2)</code>.
+            Cable tray bending formula: the full V-cut width is <code>2 × reference size × tan(angle ÷ 2)</code> and the gap a slit opens to is <code>2 × reference size × sin(angle ÷ 2)</code>.
             For a vertical bend (rise or drop) the reference size is the side rail height; for a horizontal bend (offset) it is the tray width.
             For example, a {ex.h} in side rail bent {ex.a}° needs a V-cut {cell(exV)} wide, and the slit at the other bend opens {cell(exS)}. The calculator above works in inches and feet or in millimetres — pick the units at the top (1 in = 25.4 mm).</>}
       </p>
@@ -89,15 +89,15 @@ export default function TrayReference({ locale }: { locale: string }) {
         </table>
       </div>
 
-      <h3>{ko ? '오프셋·경사 배수 — 높이차(옆 이동)에서 사선 길이와 진행 거리' : 'Offset multipliers: travel and run for a given rise or offset'}</h3>
+      <h3>{ko ? '오프셋·경사 배수 — 높이차(옆 이동)에서 사선 길이와 진행 거리' : 'Cable tray offset formula and multipliers'}</h3>
       <p>
         {ko
           ? '전선관 오프셋과 같은 방식입니다. 높이차(또는 옆으로 비킬 거리)에 배수를 곱하면 꺾임 사이 사선 길이와 앞으로 나아가는 거리가 나옵니다. 예: 30°로 300mm 비키면 사선 600mm, 진행 거리 약 520mm.'
-          : 'This works like a conduit offset. Multiply the rise (or side offset) by the factor to get the travel between the two bends and the run it takes. Example: a 12 in offset at 30° needs 24 in of travel and about 20 13/16 in of run.'}
+          : 'Cable tray offset formula: travel = offset ÷ sin(angle) and run = offset ÷ tan(angle), the same as a conduit offset. Or multiply the rise (or side offset) by the factor to get the travel between the two bends and the run it takes. Example: a 12 in offset at 30° needs 24 in of travel and about 20 13/16 in of run.'}
       </p>
       <div className={r.table_wrap}>
         <table className={r.table}>
-          <caption>{ko ? '사선 길이 = 높이차 ÷ sin(각도), 진행 거리 = 높이차 ÷ tan(각도). 좌우 오프셋의 마킹 간격은 사선 길이에 바닥판 V-컷 폭의 절반을 더합니다(계산기가 자동 반영).' : 'Travel = rise ÷ sin(angle); run = rise ÷ tan(angle). For a horizontal offset the marking distance adds half the bottom V-cut width to the travel — the calculator does this for you.'}</caption>
+          <caption>{ko ? '사선 길이 = 높이차 ÷ sin(각도), 진행 거리 = 높이차 ÷ tan(각도). 좌우 오프셋의 마킹 간격은 사선 길이에 바닥판 V-컷 폭의 절반을 더합니다(계산기가 자동 반영).' : 'Travel and run multipliers by bend angle. For a horizontal offset the marking distance adds half the bottom V-cut width to the travel — the calculator does this for you.'}</caption>
           <thead><tr><th>{ko ? '각도' : 'Angle'}</th><th>{ko ? '사선 배수' : 'Travel ×'}</th><th>{ko ? '진행 배수' : 'Run ×'}</th><th>{ko ? '높이차 300mm일 때 사선' : 'Travel for 12 in'}</th><th>{ko ? '높이차 300mm일 때 진행' : 'Run for 12 in'}</th></tr></thead>
           <tbody>
             {OFFSET_ANGLES.map(a => {

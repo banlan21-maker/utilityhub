@@ -32,7 +32,7 @@ export default function MbtiTestClient({ seo }: { seo?: React.ReactNode }) {
   const [isAnimating, setIsAnimating] = useState(false);
 
   // Questions are from translation file
-  const questions = t.raw('questions') as any[];
+  const questions = t.raw('questions') as { q: string; type: string; a: string; b: string }[];
 
   const startTest = () => {
     setStep('quiz');
@@ -47,7 +47,7 @@ export default function MbtiTestClient({ seo }: { seo?: React.ReactNode }) {
     // Update scores
     const newScores = { ...scores };
     const char = choice === 'a' ? type[0] : type[1];
-    (newScores as any)[char] += 1;
+    newScores[char as keyof Scores] += 1;
     setScores(newScores);
 
     // Transition
@@ -160,7 +160,7 @@ export default function MbtiTestClient({ seo }: { seo?: React.ReactNode }) {
 
         <div className={styles.resultDetails}>
           <h3 className={styles.resultBadge}>
-            "{result.title}"
+            &quot;{result.title}&quot;
           </h3>
           <div className={styles.resultDesc}>
             {result.desc}

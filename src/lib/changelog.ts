@@ -13,6 +13,9 @@ export interface ChangeEntry {
 }
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-27', type: 'fix', href: '/utilities/utility/persona-build', ko: '페르소나 카드 — 자정이 지나면 새 캐릭터로 바로 바뀌고, 자정을 넘겨 끝낸 게임이 오늘 결과로 저장되던 문제 수정', en: 'Persona Card — switches to the new character at midnight KST, and a game finished after midnight no longer counts as today’s result' },
+  { date: '2026-12-27', type: 'fix', href: '/utilities/marketing/osmu-formatter', ko: 'OSMU 포맷터 — 직접 모두 지운 글이 새로고침하면 다시 나타나던 문제 수정', en: 'OSMU Formatter — text you delete by hand no longer comes back after a refresh' },
+  { date: '2026-12-27', type: 'update', href: '/utilities/utility/cable-tray-calc', ko: '케이블 트레이 가공 계산기(영문) — 오프셋·꺾임 공식을 소제목과 자주 묻는 질문에서 바로 찾을 수 있게 정리', en: 'Cable Tray Bend Calculator — offset and bend formulas now have their own headings, plus a worked offset example in the FAQ' },
   { date: '2026-12-17', type: 'update', href: '/utilities/utility/wire-size-calc', ko: '전선 굵기 계산기(영문) — AWG 허용전류 요약표, 16·18 AWG, 3상 208V·480V kW별 최소 굵기표, 온도·도체 수 보정표 추가', en: 'Wire Size Calculator — AWG ampacity summary, 16 and 18 AWG, 3-phase 208 V and 480 V size chart by kW, temperature and conductor-count derating tables' },
   { date: '2026-12-17', type: 'update', href: '/utilities/utility/cable-tray-calc', ko: '케이블 트레이 가공 계산기 — 한 번 꺾기(수평·수직 위·아래, 45°까지) V-컷·일자 절개 치수와 인쇄, 90° 수직 전환·T/십자 분기는 기성 부품과 NEMA 지지 규칙 안내', en: 'Cable Tray Bend Calculator — single bends (horizontal, up, down, to 45°) with cut sizes and print sheet; 90° vertical turns and tees/crosses get factory-fitting and NEMA support guidance' },
   { date: '2026-12-17', type: 'fix', href: '/utilities/utility/cable-tray-calc', ko: '케이블 트레이 가공 계산기 — 근거 표기를 NEMA VE 2-2018 원문 절 번호로 정정, 45° 상한은 표준이 아닌 계산기 기준임을 명시', en: 'Cable Tray Bend Calculator — citations corrected to NEMA VE 2-2018 section numbers; the 45° limit is now labeled as the calculator’s own rule' },

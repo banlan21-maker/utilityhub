@@ -103,7 +103,7 @@ export default function ImgPdfConverterClient({ seo }: { seo?: React.ReactNode }
             canvasContext: context,
             viewport: viewport,
             canvas: canvas,
-          } as any).promise;
+          }).promise;
 
           extractedImages.push({
             id: Math.random().toString(36).substr(2, 9),

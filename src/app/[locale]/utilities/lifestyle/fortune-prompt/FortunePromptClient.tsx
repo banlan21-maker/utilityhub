@@ -72,7 +72,7 @@ export default function FortunePromptClient({ seo }: { seo?: React.ReactNode }) 
   // 사주팔자 계산 함수
   const calculateSaju = () => {
     try {
-      let lunar: any;
+      let lunar: ReturnType<typeof Lunar.fromYmd>;
 
       if (calendarType === 'solar') {
         // 양력 입력

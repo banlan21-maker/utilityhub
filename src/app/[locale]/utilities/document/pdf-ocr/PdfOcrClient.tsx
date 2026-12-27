@@ -66,9 +66,8 @@ export default function PdfOcrClient({ seo }: { seo?: React.ReactNode }) {
   // ── Mobile detection ──
   useEffect(() => {
     const isMobile = /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent);
-    const isLowMemory =
-      (navigator as any).deviceMemory !== undefined &&
-      (navigator as any).deviceMemory < 4;
+    const device = navigator as Navigator & { deviceMemory?: number };
+    const isLowMemory = device.deviceMemory !== undefined && device.deviceMemory < 4;
 
     if (isMobile || isLowMemory) {
       setIsMobileDevice(true);
@@ -207,7 +206,10 @@ export default function PdfOcrClient({ seo }: { seo?: React.ReactNode }) {
       // (pixels / 144dpi * 72pt) = original pt dimensions. Without this the output
       // PDF pages would be `scale` times larger than the original.
       try {
-        await (worker as any).setParameters({ user_defined_dpi: Math.round(72 * scale) });
+        const dpiWorker = worker as typeof worker & {
+          setParameters(params: { user_defined_dpi: number }): Promise<unknown>;
+        };
+        await dpiWorker.setParameters({ user_defined_dpi: Math.round(72 * scale) });
       } catch {
         // setParameters may not be available in all Tesseract.js versions; continue anyway
       }
@@ -238,7 +240,7 @@ export default function PdfOcrClient({ seo }: { seo?: React.ReactNode }) {
         // Unicode because Tesseract uses its own internal font mapping, unlike
         // jsPDF which only supports Latin-1 with default fonts.
         const { data } = await worker.recognize(canvas, {}, { pdf: true });
-        const pagePdfBytes = (data as any).pdf as Uint8Array | undefined;
+        const pagePdfBytes = (data as typeof data & { pdf?: Uint8Array }).pdf;
         if (pagePdfBytes && pagePdfBytes.length > 0) {
           pagePdfs.push(pagePdfBytes);
         }
@@ -296,9 +298,12 @@ export default function PdfOcrClient({ seo }: { seo?: React.ReactNode }) {
 
       setProgress(100);
       setIsDone(true);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('OCR error:', err);
-      if (err?.message?.includes('memory') || err?.message?.includes('OOM')) {
+      const failure = err != null && (typeof err === 'object' || typeof err === 'function') && 'message' in err
+        ? err as { message?: { includes(value: string): boolean } }
+        : undefined;
+      if (failure?.message?.includes('memory') || failure?.message?.includes('OOM')) {
         setError(
           isKo
             ? '메모리가 부족합니다. 품질을 "표준(1.5×)"으로 낮추거나 PC에서 다시 시도해주세요.'

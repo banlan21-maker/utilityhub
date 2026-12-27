@@ -98,7 +98,7 @@ export default function UrlSafetyClient({ seo }: { seo?: React.ReactNode }) {
       const data = await res.json();
 
       if (data.matches && data.matches.length > 0) {
-        setThreats(data.matches.map((m: any) => m.threat as ThreatDetail));
+        setThreats(data.matches.map((m: { threat: ThreatDetail }) => m.threat));
         setStatus('unsafe');
       } else {
         setStatus('safe');
@@ -207,10 +207,10 @@ export default function UrlSafetyClient({ seo }: { seo?: React.ReactNode }) {
               {key === 'info_malware' ? '🦠' : key === 'info_phishing' ? '🎣' : '⚠️'}
             </div>
             <div className={s.infoTitle}>
-              {t(`${key}_title` as any)}
+              {t(`${key}_title` as Parameters<typeof t>[0])}
             </div>
             <div className={s.infoDesc}>
-              {t(`${key}_desc` as any)}
+              {t(`${key}_desc` as Parameters<typeof t>[0])}
             </div>
           </div>
         ))}

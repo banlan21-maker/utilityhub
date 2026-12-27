@@ -20,11 +20,11 @@ type Step = 1 | 2 | 3;
 export interface ParsedExcelData {
   fileName: string;
   sheetName: string;
-  allRows: any[][];
+  allRows: string[][];
   headerRowIndex: number;
   dataStartRowIndex: number;
   headers: string[];
-  dataRows: any[][];
+  dataRows: string[][];
 }
 
 export interface MappingRule {
@@ -42,7 +42,7 @@ export default function ExcelMapperClient({ seo }: { seo?: React.ReactNode }) {
   const [currentStep, setCurrentStep] = useState<Step>(1);
   const [parsedData, setParsedData] = useState<ParsedExcelData | null>(null);
   const [mappingRules, setMappingRules] = useState<MappingRule[]>([]);
-  const [outputData, setOutputData] = useState<any[][]>([]);
+  const [outputData, setOutputData] = useState<string[][]>([]);
 
   const handleStep1Complete = (data: ParsedExcelData) => {
     setParsedData(data);
