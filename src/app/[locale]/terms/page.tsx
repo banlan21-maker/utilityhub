@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/routing';
+import { hasSupportLinks } from '@/config/monetization';
 import styles from '../legal.module.css';
 
 export async function generateMetadata({
@@ -157,6 +158,7 @@ export default async function TermsPage() {
           {t('s6Title')}
         </h2>
         <p className={styles.body}>{t('s6Body')}</p>
+        {hasSupportLinks() && <p className={styles.body}>{t('s6Support')}</p>}
       </section>
 
       {/* ── Section 7: Modifications ── */}

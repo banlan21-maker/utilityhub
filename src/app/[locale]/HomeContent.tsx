@@ -4,6 +4,7 @@ import React, { useMemo } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import styles from './page.module.css';
+import { hasSupportLinks } from '@/config/monetization';
 import SearchDropdown from '@/app/components/SearchDropdown';
 import NewsTicker, { type TickerEntry } from '@/app/components/NewsTicker';
 
@@ -44,7 +45,7 @@ interface HomeContentProps {
 const FEATURES = [
   { icon: '🔒', titleKey: 'feature1Title', descKey: 'feature1Desc' },
   { icon: '⚡', titleKey: 'feature2Title', descKey: 'feature2Desc' },
-  { icon: '🎁', titleKey: 'feature3Title', descKey: 'feature3Desc' },
+  { icon: '🎁', titleKey: 'feature3Title', descKey: hasSupportLinks() ? 'feature3DescSupport' : 'feature3Desc' },
 ] as const;
 
 export default function HomeContent({ toolCounts, totalTools, live, directory }: HomeContentProps) {

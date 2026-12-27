@@ -11,8 +11,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const isKo = locale === 'ko';
   const title = isKo ? '후원하기 | Utility Hub' : 'Support Us | Utility Hub';
   const description = isKo
-    ? '유틸리티 허브는 무료로 운영됩니다. 커피 한 잔 후원은 서버 비용과 새 도구 개발에 쓰입니다. 후원 없이도 모든 도구는 계속 무료입니다.'
-    : 'Utility Hub is free to use. A coffee-sized tip helps cover server costs and new tools — and every tool stays free either way.';
+    ? '유틸리티 허브의 모든 도구는 가입 없이 무료입니다. 후원은 선택이며, 후원하지 않아도 모든 기능을 똑같이 쓸 수 있습니다.'
+    : 'Every Utility Hub tool is free, with no sign-up. Tips are optional, and every feature works the same whether or not you leave one.';
   return {
     title,
     description,
@@ -28,10 +28,10 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default async function SupportPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const isKo = locale === 'ko';
-  const abroad = SUPPORT.global.url
-    ? { href: SUPPORT.global.url, label: isKo ? `☕ 해외 카드로 후원하기 (${SUPPORT.global.nameKo})` : `☕ Support us on ${SUPPORT.global.nameEn}` }
+  const abroad = SUPPORT.enabled && SUPPORT.global.url
+    ? { href: SUPPORT.global.url, label: isKo ? SUPPORT.domestic.url ? `☕ 해외 카드로 후원하기 (${SUPPORT.global.nameKo})` : '☕ 커피 한 잔 후원하기' : '☕ Buy me a coffee' }
     : null;
-  const domestic = SUPPORT.domestic.url
+  const domestic = SUPPORT.enabled && SUPPORT.domestic.url
     ? { href: SUPPORT.domestic.url, label: isKo ? `☕ 커피 한 잔 후원하기 (${SUPPORT.domestic.nameKo})` : `Support via ${SUPPORT.domestic.nameEn} (Korea)` }
     : null;
   // 한국어: 국내 → 해외, 영어: 해외만 (국내 링크만 있으면 그것을)
@@ -44,14 +44,14 @@ export default async function SupportPage({ params }: { params: Promise<{ locale
         <h1 className={s.title}>{isKo ? '도움이 되셨나요? ☕' : 'Found Utility Hub useful? ☕'}</h1>
         <p className={s.lead}>
           {isKo
-            ? '유틸리티 허브는 가입 없이 누구나 무료로 쓰는 도구 모음입니다. 커피 한 잔 후원은 서버 비용과 새 도구 개발에 쓰입니다.'
-            : 'Utility Hub is a free collection of tools anyone can use without signing up. A coffee-sized tip goes toward server costs and building new tools.'}
+            ? '유틸리티 허브는 가입 없이 누구나 무료로 쓰는 도구 모음입니다. 후원은 선택이며, 후원하지 않아도 모든 기능을 똑같이 쓸 수 있습니다.'
+            : 'Utility Hub is a free collection of tools anyone can use without signing up. Tips are optional, and every feature works the same whether or not you leave one.'}
         </p>
       </header>
 
       {buttons.length > 0 && (
         <section className={s.card} aria-labelledby="support-buttons">
-          <h2 id="support-buttons" className={s.cardTitle}>{isKo ? '커피 한 잔으로 응원하기' : 'Buy us a coffee'}</h2>
+          <h2 id="support-buttons" className={s.cardTitle}>{isKo ? '커피 한 잔 후원하기' : 'Buy me a coffee'}</h2>
           <div className={s.buttons}>
             {buttons.map((b, i) => (
               <a key={b.href} href={b.href} target="_blank" rel="noopener noreferrer" className={`${s.btn} ${i === 0 ? s.btnMain : ''}`}>

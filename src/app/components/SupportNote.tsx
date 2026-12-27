@@ -12,7 +12,7 @@ export default function SupportNote() {
     <p style={{ marginTop: '1.1rem', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
       {isKo ? '도움이 되셨나요? ' : 'Found this useful? '}
       <Link href="/support" style={{ color: 'var(--primary)', fontWeight: 600 }}>
-        {isKo ? '☕ 커피 한 잔으로 응원하기' : '☕ Buy us a coffee'}
+        {isKo ? '☕ 커피 한 잔 후원하기' : '☕ Buy me a coffee'}
       </Link>
     </p>
   );

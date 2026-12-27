@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { getTotalToolCount } from '@/lib/categoryUtils';
+import { hasSupportLinks } from '@/config/monetization';
 import { Link } from '@/i18n/routing';
 import NavigationActions from '@/app/components/NavigationActions';
 import s from './about.module.css';
@@ -58,7 +59,7 @@ export default async function AboutPage({
 
   const principles = [
     { icon: t('p1_icon'), title: t('p1_title'), body: t('p1_body') },
-    { icon: t('p2_icon'), title: t('p2_title'), body: t('p2_body', { count: getTotalToolCount() }) },
+    { icon: t('p2_icon'), title: t('p2_title'), body: t(hasSupportLinks() ? 'p2_body_support' : 'p2_body', { count: getTotalToolCount() }) },
     { icon: t('p3_icon'), title: t('p3_title'), body: t('p3_body') },
   ];
 
