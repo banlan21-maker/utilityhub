@@ -19,7 +19,7 @@ export const ADS: { enabled: boolean; client: string; slots: { inContent: string
 
 /**
  * 후원 링크. enabled=false 이거나 주소가 비어 있으면 버튼·안내 문구를 모두 숨긴다.
- * 2026-12-27 끔: 세금 신고 방법(국세상담센터 126) 확인 전까지. 확인되면 enabled=true 한 곳만 바꾼다.
+ * 끄고 켤 때는 enabled 한 곳만 바꾼다.
  * 켤 때 개인정보처리방침·이용약관의 최종 업데이트 날짜(messages PrivacyPolicy.date · TermsOfService.date)도 그날로 고친다.
  * 계좌번호·실명·개인 송금 링크는 절대 넣지 않는다.
  * 애드센스 금지 문구: '사이트 운영에 도움이 필요합니다', '도와주세요' 류. 후원 버튼은 광고와 떨어뜨린다.
@@ -29,7 +29,7 @@ export const ADS: { enabled: boolean; client: string; slots: { inContent: string
 interface SupportLink { nameKo: string; nameEn: string; url: string }
 export const SUPPORT: { enabled: boolean; global: SupportLink; domestic: SupportLink; showInTools: boolean } = {
   /** 후원 기능 전체 스위치 */
-  enabled: false,
+  enabled: true,
   /** 해외 카드 결제 — 예: https://buymeacoffee.com/아이디 (Gumroad 로 바꾸면 https://아이디.gumroad.com/coffee, 이름도 같이) */
   global: { nameKo: 'Buy Me a Coffee', nameEn: 'Buy Me a Coffee', url: 'https://buymeacoffee.com/utilityhub_21' },
   /** 국내 — 크티(CTEE) 후원 페이지 주소 (다른 플랫폼으로 바꾸면 이름도 같이). 2026-12-27 조사: 카카오페이 송금은 실명 노출, 토스아이디는 종료 */
