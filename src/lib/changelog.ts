@@ -13,6 +13,7 @@ export interface ChangeEntry {
 }
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-27', type: 'update', href: '/utilities/finance/tax-33-calc', ko: '3.3% 세금 계산기 — 건강보험·장기요양·국민연금을 2026년·2027년 요율로 골라 계산', en: '3.3% Tax Calculator — choose 2026 or 2027 health, long-term care and pension rates' },
   { date: '2026-12-27', type: 'fix', href: '/utilities/utility/persona-build', ko: '페르소나 카드 — 자정이 지나면 새 캐릭터로 바로 바뀌고, 자정을 넘겨 끝낸 게임이 오늘 결과로 저장되던 문제 수정', en: 'Persona Card — switches to the new character at midnight KST, and a game finished after midnight no longer counts as today’s result' },
   { date: '2026-12-27', type: 'fix', href: '/utilities/marketing/osmu-formatter', ko: 'OSMU 포맷터 — 직접 모두 지운 글이 새로고침하면 다시 나타나던 문제 수정', en: 'OSMU Formatter — text you delete by hand no longer comes back after a refresh' },
   { date: '2026-12-27', type: 'update', href: '/utilities/utility/cable-tray-calc', ko: '케이블 트레이 가공 계산기(영문) — 오프셋·꺾임 공식을 소제목과 자주 묻는 질문에서 바로 찾을 수 있게 정리', en: 'Cable Tray Bend Calculator — offset and bend formulas now have their own headings, plus a worked offset example in the FAQ' },

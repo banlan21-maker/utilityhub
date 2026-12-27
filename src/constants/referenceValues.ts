@@ -29,6 +29,7 @@ export interface RefValue {
 
 const ALBA = '/utilities/finance/alba-pay-calc';
 const SALARY = '/utilities/finance/salary-calc';
+const TAX33 = '/utilities/finance/tax-33-calc';
 
 const MW_SRC = { name: '고용노동부 최저임금 고시', url: 'https://www.moel.go.kr/news/enews/report/enewsView.do?news_seq=19744' };
 const NPS_SRC = { name: '국민연금법 (2025년 개정, 매년 0.5%p 인상)', url: 'https://www.nps.or.kr' };
@@ -51,47 +52,47 @@ export const REFERENCE_VALUES: RefValue[] = [
   // ── 국민연금 근로자 부담 (전체의 절반) ──
   {
     id: 'kr.pension_employee', name: '국민연금 근로자 부담', value: 4.75, unit: '%', effectiveFrom: '2026-01-01',
-    source: NPS_SRC, lastChecked: '2026-11-19', nextCheck: '2027-12-01', status: 'confirmed', usedBy: [ALBA, SALARY],
+    source: NPS_SRC, lastChecked: '2026-11-19', nextCheck: '2027-12-01', status: 'confirmed', usedBy: [ALBA, SALARY, TAX33],
     note: '전체 9.5%',
   },
   {
     id: 'kr.pension_employee', name: '국민연금 근로자 부담', value: 5.0, unit: '%', effectiveFrom: '2027-01-01',
-    source: NPS_SRC, lastChecked: '2026-11-19', nextCheck: '2027-12-01', status: 'confirmed', usedBy: [ALBA, SALARY],
+    source: NPS_SRC, lastChecked: '2026-12-27', nextCheck: '2027-12-01', status: 'confirmed', usedBy: [ALBA, SALARY, TAX33],
     note: '전체 10%',
   },
 
   // ── 건강보험 (전체 요율, 근로자는 절반) ──
   {
     id: 'kr.health_total', name: '건강보험료율(전체)', value: 7.19, unit: '%', effectiveFrom: '2026-01-01',
-    source: NHIS_SRC, lastChecked: '2026-11-19', nextCheck: '2027-12-01', status: 'confirmed', usedBy: [ALBA, SALARY],
+    source: NHIS_SRC, lastChecked: '2026-11-19', nextCheck: '2027-12-01', status: 'confirmed', usedBy: [ALBA, SALARY, TAX33],
   },
   {
     id: 'kr.health_total', name: '건강보험료율(전체)', value: 7.19, unit: '%', effectiveFrom: '2027-01-01',
-    source: NHIS_SRC, lastChecked: '2026-11-19', nextCheck: '2027-12-01', status: 'confirmed', usedBy: [ALBA, SALARY],
+    source: NHIS_SRC, lastChecked: '2026-12-27', nextCheck: '2027-12-01', status: 'confirmed', usedBy: [ALBA, SALARY, TAX33],
     note: '2026-09-08 의결, 동결',
   },
 
   // ── 장기요양보험 (소득 대비 전체 요율) — 장기요양보험료 = 건강보험료 × (이 요율 ÷ 건강보험료율) ──
   {
     id: 'kr.ltc_total', name: '장기요양보험료율(소득 대비)', value: 0.9448, unit: '%', effectiveFrom: '2026-01-01',
-    source: LTC_SRC, lastChecked: '2026-11-19', nextCheck: '2027-12-01', status: 'confirmed', usedBy: [ALBA, SALARY],
+    source: LTC_SRC, lastChecked: '2026-11-19', nextCheck: '2027-12-01', status: 'confirmed', usedBy: [ALBA, SALARY, TAX33],
     note: '건강보험료 대비 13.14%',
   },
   {
     id: 'kr.ltc_total', name: '장기요양보험료율(소득 대비)', value: 0.9994, unit: '%', effectiveFrom: '2027-01-01',
-    source: LTC_SRC, lastChecked: '2026-11-19', nextCheck: '2027-12-01', status: 'confirmed', usedBy: [ALBA, SALARY],
-    note: '2026-10-30 의결. 건강보험료 대비 13.90%',
+    source: LTC_SRC, lastChecked: '2026-12-27', nextCheck: '2027-12-01', status: 'confirmed', usedBy: [ALBA, SALARY, TAX33],
+    note: '2026-12-22 국무회의 의결, 2027-01-01 시행. 건강보험료 대비 13.90%',
   },
 
   // ── 고용보험 근로자 부담 (실업급여분) ──
   {
     id: 'kr.employment_employee', name: '고용보험 근로자 부담', value: 0.9, unit: '%', effectiveFrom: '2026-01-01',
-    source: EI_SRC, lastChecked: '2026-11-19', nextCheck: '2026-12-15', status: 'confirmed', usedBy: [ALBA, SALARY],
+    source: EI_SRC, lastChecked: '2026-12-27', nextCheck: '2027-12-01', status: 'confirmed', usedBy: [ALBA, SALARY],
   },
   {
     id: 'kr.employment_employee', name: '고용보험 근로자 부담', value: 0.9, unit: '%', effectiveFrom: '2027-01-01',
-    source: EI_SRC, lastChecked: '2026-11-19', nextCheck: '2026-12-15', status: 'pending', usedBy: [ALBA, SALARY],
-    note: '정부가 2027년 1.0%(전체 1.8%→2.0%) 인상안 발표(2026-09). 시행령 개정 전이라 현행 0.9% 적용',
+    source: EI_SRC, lastChecked: '2026-12-27', nextCheck: '2026-12-31', status: 'pending', usedBy: [ALBA, SALARY],
+    note: '정부가 2027년 1월 1일부터 1.0%(전체 1.8%→2.0%)로 올리는 시행령 개정안을 입법예고(2026-09-22)했지만, 2026년 12월 24일 국무회의까지 의결되지 않아 현행 0.9%로 계산합니다.',
   },
 ];
 

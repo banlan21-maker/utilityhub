@@ -93,6 +93,11 @@ export function krInsurance(year: number): KRInsurance {
   };
 }
 
+/** 미국 급여세 요율·연방 최저임금을 공식 자료로 확인한 마지막 적용 연도 — 관리자 알림이 읽는다.
+ * 2027: 근로자 6.2%+1.45%, 과세 상한 $192,300(IRS Topic 751·연방관보 2026-21796), 최저임금 $7.25 (2026-12-27 확인).
+ * 이 계산기는 과세 상한을 쓰지 않고 7.65%를 그대로 적용한다. */
+export const US_CHECKED_YEAR = 2027;
+
 const US_DATA: USYearData = {
   minWage: 7.25,
   lastUpdated: '2026-01-01',

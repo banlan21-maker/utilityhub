@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Receipt, Copy, CheckCircle2 } from 'lucide-react';
 import NavigationActions from '@/app/components/NavigationActions';
@@ -9,7 +9,7 @@ import RelatedTools from '@/app/components/RelatedTools';
 import ShareBar from '@/app/components/ShareBar';
 import {
   withholding, grossForNet, annualSettlement, monthlyInsurance,
-  BASIC_DEDUCTION_PER_PERSON, STANDARD_TAX_CREDIT, REGIONAL_2026,
+  BASIC_DEDUCTION_PER_PERSON, STANDARD_TAX_CREDIT, currentRegionalYear, regionalRates, regionalYears,
 } from '@/lib/freelanceTax';
 import s from './tax.module.css';
 import { ui } from '@/app/components/ui';
@@ -17,7 +17,7 @@ import { ui } from '@/app/components/ui';
 const digits = (v: string) => Number(v.replace(/[^0-9]/g, '')) || 0;
 const money = (v: string) => { const n = digits(v); return n ? n.toLocaleString('ko-KR') : ''; };
 
-export default function Tax33CalcClient({ seo }: { seo?: React.ReactNode }) {
+export default function Tax33CalcClient({ seo, initialYear }: { seo?: React.ReactNode; initialYear: number }) {
   const t = useTranslations('Tax33');
   const locale = useLocale();
   const isKo = locale === 'ko';
@@ -38,6 +38,16 @@ export default function Tax33CalcClient({ seo }: { seo?: React.ReactNode }) {
 
   // ③ 보험료
   const [employee, setEmployee] = useState(false);
+  const [year, setYear] = useState(initialYear);
+  const years = regionalYears();
+  const rates = regionalRates(year);
+  const pct = (v: number) => `${Number((v * 100).toFixed(2))}%`;
+
+  // 해가 바뀐 뒤 캐시된 화면을 열었을 때: 올해 요율로 맞춘다
+  useEffect(() => {
+    const now = currentRegionalYear();
+    if (now !== initialYear) void Promise.resolve().then(() => setYear(now));
+  }, [initialYear]);
 
   const amount = digits(amountText);
   const w = amount > 0 ? (mode === 'normal' ? withholding(amount) : grossForNet(amount)) : null;
@@ -49,7 +59,7 @@ export default function Tax33CalcClient({ seo }: { seo?: React.ReactNode }) {
   const annual = revenue > 0 && expenseReady
     ? annualSettlement({ revenue, expenses, dependents, pensionPaid: digits(pensionText) })
     : null;
-  const ins = annual ? monthlyInsurance(annual.incomeAmount, employee) : null;
+  const ins = annual ? monthlyInsurance(annual.incomeAmount, employee, year) : null;
 
   const handleCopy = async () => {
     if (!w) return;
@@ -263,8 +273,8 @@ export default function Tax33CalcClient({ seo }: { seo?: React.ReactNode }) {
         <h2 className={ui.cardTitle}>{isKo ? '매달 건강보험·국민연금 (추정)' : 'Monthly health insurance & pension (estimate)'}</h2>
         <p className={s.hint}>
           {isKo
-            ? '프리랜서의 보험료는 3.3%처럼 계약금에서 떼지 않습니다. 5월에 신고한 소득금액(수입 − 경비)을 기준으로 그해 11월부터 매달 따로 고지됩니다.'
-            : 'Freelancer premiums are not deducted from each payment. They are billed monthly from November, based on the income (revenue − expenses) declared in May.'}
+            ? '프리랜서의 보험료는 3.3%처럼 계약금에서 떼지 않고 매달 따로 고지됩니다. 건강보험료는 5월에 신고한 소득금액(수입 − 경비)이 그해 11월부터 반영되고, 국민연금은 공단에 신고한 기준소득월액으로 정해집니다.'
+            : 'Freelancer premiums are not deducted from each payment. They are billed monthly. Health premiums reflect the income (revenue − expenses) declared in May from that November; the pension is based on the monthly income you report to the pension service.'}
         </p>
         <div className={`${ui.chips} ${ui.grow}`}>
           <button type="button" className={`${ui.chip} ${!employee ? ui.chipActive : ''}`} aria-pressed={!employee} onClick={() => setEmployee(false)}>
@@ -274,19 +284,31 @@ export default function Tax33CalcClient({ seo }: { seo?: React.ReactNode }) {
             {isKo ? '직장인 부업' : 'Side job with salary'}
           </button>
         </div>
+        {years.length > 1 && (
+          <div className={ui.field}>
+            <span className={ui.label}>{isKo ? '보험료 기준 연도' : 'Premium rate year'}</span>
+            <div className={`${ui.chips} ${ui.grow}`}>
+              {years.map((y) => (
+                <button key={y} type="button" aria-pressed={year === y} className={`${ui.chip} ${year === y ? ui.chipActive : ''}`} onClick={() => setYear(y)}>
+                  {isKo ? `${y}년` : y}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {!ins ? (
           <p className={ui.hint}>{isKo ? 'STEP 2에 연간 수입과 경비를 넣으면 계산됩니다.' : 'Fill in STEP 2 to see the estimate.'}</p>
         ) : (
           <>
             <div className={s.receipt} aria-live="polite">
               <div className={s.row}>
-                <span>{employee ? (isKo ? '보험료 대상 월 소득 (2천만 원 초과분)' : 'Monthly income over ₩20M') : (isKo ? '월 소득 (소득금액 ÷ 12)' : 'Monthly income (÷ 12)')}</span>
+                <span>{employee ? (isKo ? '보험료 대상 월 소득 (2천만 원 초과분)' : 'Monthly share of annual income above ₩20M') : (isKo ? '월 소득 (소득금액 ÷ 12)' : 'Monthly income (÷ 12)')}</span>
                 <span className={s.val}>{won(ins.monthlyIncome)}</span>
               </div>
-              <div className={s.row}><span>{isKo ? '건강보험' : 'Health insurance'}<span className={s.row_sub}>{(REGIONAL_2026.health * 100).toFixed(2)}%</span></span><span className={s.val}>{won(ins.health)}</span></div>
-              <div className={s.row}><span>{isKo ? '장기요양보험' : 'Long-term care'}<span className={s.row_sub}>{isKo ? `건강보험료의 ${(REGIONAL_2026.longTermCareOfHealth * 100).toFixed(2)}%` : `${(REGIONAL_2026.longTermCareOfHealth * 100).toFixed(2)}% of health`}</span></span><span className={s.val}>{won(ins.longTermCare)}</span></div>
+              <div className={s.row}><span>{isKo ? '건강보험' : 'Health insurance'}<span className={s.row_sub}>{pct(rates.health)}</span></span><span className={s.val}>{won(ins.health)}</span></div>
+              <div className={s.row}><span>{isKo ? '장기요양보험' : 'Long-term care'}<span className={s.row_sub}>{isKo ? `건강보험료의 ${pct(rates.longTermCareOfHealth)}` : `${pct(rates.longTermCareOfHealth)} of health`}</span></span><span className={s.val}>{won(ins.longTermCare)}</span></div>
               {!employee && (
-                <div className={s.row}><span>{isKo ? '국민연금 (전액 본인 부담)' : 'National pension (paid in full)'}<span className={s.row_sub}>{(REGIONAL_2026.pension * 100).toFixed(1)}%</span></span><span className={s.val}>{won(ins.pension)}</span></div>
+                <div className={s.row}><span>{isKo ? '국민연금 (전액 본인 부담)' : 'National pension (paid in full)'}<span className={s.row_sub}>{pct(rates.pension)}</span></span><span className={s.val}>{won(ins.pension)}</span></div>
               )}
               <div className={`${s.row} ${s.row_total}`}><span>{isKo ? '매달 합계 (추정)' : 'Monthly total (est.)'}</span><span className={s.val}>{won(ins.total)}</span></div>
             </div>
@@ -303,8 +325,8 @@ export default function Tax33CalcClient({ seo }: { seo?: React.ReactNode }) {
         )}
         <p className={s.source_note}>
           {isKo
-            ? '근거: 원천징수 소득세 3%(소득세법 제129조)와 지방소득세 10%(지방세법 제103조의13), 10원 미만 절사(국고금관리법 제47조), 종합소득세 기본세율(소득세법 제55조), 기본공제 150만 원, 표준세액공제 7만 원, 2026년 건강보험료율 7.19%·장기요양 13.14%·국민연금 9.5%. 실제 세액은 업종 경비율, 다른 소득, 각종 공제·감면에 따라 달라집니다.'
-            : 'Basis: 3% withholding (Income Tax Act art. 129) plus 10% local tax, 10 KRW rounding, basic tax rates (art. 55), ₩1.5M basic deduction, ₩70,000 standard credit, 2026 health 7.19%, long-term care 13.14%, pension 9.5%. Actual tax depends on expense rates, other income and credits.'}
+            ? `근거: 원천징수 소득세 3%(소득세법 제129조)와 지방소득세 10%(지방세법 제103조의13), 10원 미만 절사(국고금관리법 제47조), 종합소득세 기본세율(소득세법 제55조), 기본공제 150만 원, 표준세액공제 7만 원, ${year}년 건강보험료율 ${pct(rates.health)}·장기요양 ${pct(rates.longTermCareOfHealth)}·국민연금 ${pct(rates.pension)}. 실제 세액은 업종 경비율, 다른 소득, 각종 공제·감면에 따라 달라집니다.`
+            : `Basis: 3% withholding (Income Tax Act art. 129) plus 10% local tax, 10 KRW rounding, basic tax rates (art. 55), ₩1.5M basic deduction, ₩70,000 standard credit, ${year} health ${pct(rates.health)}, long-term care ${pct(rates.longTermCareOfHealth)}, pension ${pct(rates.pension)}. Actual tax depends on expense rates, other income and credits.`}
         </p>
       </section>
 

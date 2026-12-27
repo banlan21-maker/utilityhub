@@ -62,6 +62,8 @@ export const SOLAR_MARKET = {
   recSource: '신재생원스톱 REC 현물시장 거래속보 육지 월평균(해줌 집계)',
   /** 2026년 제1차 태양광 고정가격계약 경쟁입찰 평균 낙찰가 원/kWh (SMP+1REC), 상한 147.686 */
   contractAvg: 146.92,
+  /** 위 평균 낙찰가의 입찰 회차. 2026년 제2차는 2027-01-15 접수 마감, 결과는 2027년 2월 말 예정(상한 육지 146.915) */
+  contractRound: '2026-1',
   contractCeiling: 147.686,
   contractSource: '2026년 제1차 태양광 고정가격계약 경쟁입찰 결과(기후에너지환경부·한국에너지공단)',
 } as const;
