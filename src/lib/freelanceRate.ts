@@ -75,14 +75,31 @@ export function usMonthlyTax(grossMonthly: number, year: number): MonthlyTax {
   return { incomeTax: incomeTax / 12, contribution, total: incomeTax / 12 + contribution };
 }
 
+/**
+ * 세금을 낸 뒤 target 이 남는 월 총수입. 세율이 100% 미만이라 (총수입 − 세금)은 늘 증가하므로 이분 탐색으로 찾는다.
+ */
+export function grossForTakeHome(target: number, taxOf: (gross: number) => number): number {
+  if (!(target > 0)) return 0;
+  let lo = target, hi = target * 2;
+  while (hi - taxOf(hi) < target) hi *= 2;
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    if (mid - taxOf(mid) < target) lo = mid; else hi = mid;
+  }
+  return hi;
+}
+
 export interface RateInput { country: RateCountry; year: number; netIncome: number; fixedCosts: number; monthlyHours: number; efficiency: number }
 
 export function calcRate(i: RateInput) {
   const sum = i.netIncome + i.fixedCosts;
-  const gross = Number.isFinite(sum) ? Math.max(0, sum) : 0;
-  const tax = i.country === 'KR' ? krMonthlyTax(gross, i.year) : usMonthlyTax(gross, i.year);
-  const buffer = (gross + tax.total) * 0.10;
-  const total = gross + tax.total + buffer;
+  const target = Number.isFinite(sum) ? Math.max(0, sum) : 0;
+  const taxOf = (g: number) => (i.country === 'KR' ? krMonthlyTax(g, i.year) : usMonthlyTax(g, i.year));
+  // 세금은 (목표 + 지출)이 아니라 실제로 벌어야 하는 총수입에 붙는다
+  const gross = grossForTakeHome(target, (g) => taxOf(g).total);
+  const tax = taxOf(gross);
+  const buffer = gross * 0.10;
+  const total = gross + buffer;
   const hours = i.monthlyHours * (i.efficiency / 100);
   return { tax, buffer, total, hourly: hours > 0 ? total / hours : 0 };
 }

@@ -142,6 +142,7 @@ export default function FreelanceRateCalculatorClient({ initialYears }: { initia
   const result = calcRate({ country, year: years[country], netIncome, fixedCosts: totalFixedCosts, monthlyHours, efficiency });
   const { buffer, total: totalNeeded, hourly: hourlyRate } = result;
   const taxAmount = result.tax.total;
+  const billableHours = Number((monthlyHours * efficiency / 100).toFixed(1));
 
   // ── Animated display values ──
   const animHourly = useCountUp(hourlyRate, 700);
@@ -334,8 +335,8 @@ export default function FreelanceRateCalculatorClient({ initialYears }: { initia
           </div>
           <p className={s.frc_eff_tip}>
             {isKo
-              ? `💡 실 작업 효율 ${efficiency}% → 유효 근무시간 ${(monthlyHours * efficiency / 100).toFixed(0)}h/월. 미팅, 이동, 휴식 등 비청구 시간을 반영합니다.`
-              : `💡 Efficiency ${efficiency}% → Billable hours: ${(monthlyHours * efficiency / 100).toFixed(0)}h/mo. Accounts for meetings, travel, admin & breaks.`}
+              ? `💡 실 작업 효율 ${efficiency}% → 유효 근무시간 ${billableHours}h/월. 미팅, 이동, 휴식 등 비청구 시간을 반영합니다.`
+              : `💡 Efficiency ${efficiency}% → Billable hours: ${billableHours}h/mo. Accounts for meetings, travel, admin & breaks.`}
           </p>
         </div>
       </div>
@@ -376,7 +377,7 @@ export default function FreelanceRateCalculatorClient({ initialYears }: { initia
             </div>
             <div className={s.frc_breakdown_item}>
               <p className={s.frc_breakdown_item_label}>{isKo ? '유효 근무시간' : 'Billable Hours'}</p>
-              <p className={s.frc_breakdown_item_val}>{(monthlyHours * efficiency / 100).toFixed(0)}h</p>
+              <p className={s.frc_breakdown_item_val}>{billableHours}h</p>
             </div>
           </div>
 
@@ -426,8 +427,12 @@ export default function FreelanceRateCalculatorClient({ initialYears }: { initia
           <span className={s.frc_receipt_val}>{fmt(buffer, currency)}</span>
         </div>
         <div className={s.frc_receipt_row}>
+          <span className={s.frc_receipt_key}>{isKo ? '필요 월 총수입' : 'Monthly Gross Needed'}</span>
+          <span className={s.frc_receipt_val}>{fmt(totalNeeded, currency)}</span>
+        </div>
+        <div className={s.frc_receipt_row}>
           <span className={s.frc_receipt_key}>{isKo ? '유효 근무시간' : 'Billable Hours'}</span>
-          <span className={s.frc_receipt_val}>{(monthlyHours * efficiency / 100).toFixed(0)}h / mo</span>
+          <span className={s.frc_receipt_val}>{billableHours}h / mo</span>
         </div>
         <hr className={s.frc_receipt_divider} />
         <p className={s.frc_receipt_big}>
@@ -448,8 +453,8 @@ export default function FreelanceRateCalculatorClient({ initialYears }: { initia
         <h2>{isKo ? '📌 프리랜서 단가, 어떻게 정해야 할까?' : '📌 How to Set Your Freelance Rate'}</h2>
         <p>
           {isKo
-            ? '많은 프리랜서가 "시장 시세"를 기준으로 단가를 정하지만, 이는 당신의 실제 생활비·세금·고정지출을 전혀 반영하지 않습니다. 진정한 적정 단가는 역산(逆算) 방식으로 계산해야 합니다. 내가 실수령하고 싶은 금액에서 출발해, 세금·고정지출·효율 저하 요인을 모두 더하면 내가 실제로 청구해야 할 최소 단가가 나옵니다. 이 계산기는 한국과 미국의 세금 체계를 모두 반영하여 정밀한 단가 산정을 도와드립니다.'
-            : 'Many freelancers price themselves by market rates, ignoring their actual living costs, taxes, and overhead. The right approach is reverse-engineering: start from your desired take-home, then add taxes, fixed costs, and an efficiency buffer. This gives your true minimum viable rate — below which you are effectively losing money.'}
+            ? '많은 프리랜서가 "시장 시세"를 기준으로 단가를 정하지만, 이는 당신의 실제 생활비·세금·고정지출을 전혀 반영하지 않습니다. 진정한 적정 단가는 역산(逆算) 방식으로 계산해야 합니다. 실수령하고 싶은 금액에 고정지출을 더하고, 세금을 내고도 그만큼 남는 월수입을 찾습니다. 여기에 여유분 10%를 얹어 실제로 돈을 받는 시간으로 나눈 것이 권장 단가입니다. 세금은 여유분을 얹기 전 월수입으로 계산합니다. 이 계산기는 한국과 미국의 세금 체계를 모두 반영하여 정밀한 단가 산정을 도와드립니다.'
+            : 'Many freelancers price themselves by market rates, ignoring their actual living costs, taxes, and overhead. The right approach is reverse-engineering: start from your desired take-home plus fixed costs, find the monthly income that still leaves that amount after tax, add a 10% buffer, and divide by the hours you can actually bill. The result is your recommended rate. Taxes are worked out on the income before the buffer.'}
         </p>
 
         <h2>{isKo ? '🌏 국가별 세금 구조 비교' : '🌏 Tax Structures: KR vs US'}</h2>

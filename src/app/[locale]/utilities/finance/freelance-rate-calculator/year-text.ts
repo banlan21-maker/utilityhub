@@ -16,7 +16,7 @@ export function fillRateText<T>(value: T): T {
     krYear: String(krYear), usYear: String(usYear),
     health: String(Number((regionalRates(krYear).health * 100).toFixed(2))),
     std: comma(d.deduction.single), ssBase: comma(d.ssWageBase),
-    koTax: man(k.tax.total), koIncome: man(k.tax.incomeTax), koHealth: man(k.tax.contribution),
+    koTax: man(k.tax.total), koIncome: man(k.tax.incomeTax), koHealth: comma(Math.round(k.tax.total / 10_000) - Math.round(k.tax.incomeTax / 10_000)), // 반올림해도 합이 맞게
     koBuffer: man(k.buffer), koTotal: man(k.total), koRate: comma(k.hourly), koRate60: comma(kr(60).hourly), koRate100: comma(kr(100).hourly),
     usTax: comma(u.tax.total), usSe: comma(u.tax.contribution), usFed: comma(u.tax.incomeTax),
     usBuffer: comma(u.buffer), usTotal: comma(u.total), usRate: u.hourly.toFixed(2), usRate60: comma(us(60).hourly), usRate100: comma(us(100).hourly),

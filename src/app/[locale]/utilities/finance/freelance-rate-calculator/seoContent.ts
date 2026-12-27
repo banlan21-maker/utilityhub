@@ -9,7 +9,7 @@ export const FREELANCE_RATE_SEO: { ko: SeoContent; en: SeoContent } = {
   ko: {
     title: '프리랜서 적정 단가 계산기란?',
     description:
-      "프리랜서 적정 단가 계산기는 '한 달에 얼마를 손에 쥐고 싶은가'에서 출발해 시간당 얼마를 받아야 하는지 거꾸로 계산하는 도구입니다. 목표 월 순수익(세후 실수령 목표액)에 월 고정지출을 더하고, 그 금액에 대한 세금 추정치와 10% 버퍼를 얹은 뒤, 월 총 근무 시간에 실 작업 효율을 곱한 유효 근무시간으로 나눕니다. 예를 들어 대한민국(KRW) 탭에서 목표 순수익 300만 원, 고정지출로 월세 50만 원·S/W 구독 5만 원·통신비 8만 원(합계 63만 원)을 넣고 월 160시간, 효율 80%로 두면 {krYear}년 기준 세금 추정 약 {koTax}만 원(종합소득세·지방소득세 약 {koIncome}만 원 + 건강보험료 약 {koHealth}만 원)과 버퍼 약 {koBuffer}만 원이 더해져 필요 월 총수입은 약 {koTotal}만 원이 됩니다. 이를 유효 근무시간 128시간으로 나눈 시간당 적정 단가는 약 {koRate}원입니다. 같은 조건에서 효율만 60%로 낮추면 단가는 약 {koRate60}원까지 올라갑니다. 한국 세금은 연 환산 금액에 종합소득세 누진세율(6~45%)을 적용하고 지방소득세 10%와 지역가입자 건강보험료율 {health}%를 더해 추정하며, 미국(USD) 탭은 자영업세와 연방소득세를 반영합니다. 수입이 들쭉날쭉하다면 성수기와 비수기 목표를 각각 넣어 보고 두 단가의 차이를 견적 범위로 삼을 수도 있습니다. 입력값은 브라우저에 저장되어 다음에 다시 열어도 이어서 조정할 수 있고, 결과는 '단가 계산 결과' 이미지로 내려받아 기록해 둘 수 있습니다. 견적서를 쓰거나 단가를 협상하기 전에 '이 금액 아래로 받으면 손해'인 최소선을 확인하는 용도로 쓰기 좋습니다.",
+      "프리랜서 적정 단가 계산기는 '한 달에 얼마를 손에 쥐고 싶은가'에서 출발해 시간당 얼마를 받아야 하는지 거꾸로 계산하는 도구입니다. 목표 월 순수익(세후 실수령 목표액)에 월 고정지출을 더하고, 세금을 내고도 그 금액이 그대로 남는 월수입을 역산해 10% 버퍼를 얹은 뒤, 월 총 근무 시간에 실 작업 효율을 곱한 유효 근무시간으로 나눕니다. 예를 들어 대한민국(KRW) 탭에서 목표 순수익 300만 원, 고정지출로 월세 50만 원·S/W 구독 5만 원·통신비 8만 원(합계 63만 원)을 넣고 월 160시간, 효율 80%로 두면 {krYear}년 기준 세금 추정 약 {koTax}만 원(종합소득세·지방소득세 약 {koIncome}만 원 + 건강보험료 약 {koHealth}만 원)과 버퍼 약 {koBuffer}만 원이 더해져 필요 월 총수입은 약 {koTotal}만 원이 됩니다. 이를 유효 근무시간 128시간으로 나눈 시간당 적정 단가는 약 {koRate}원입니다. 같은 조건에서 효율만 60%로 낮추면 단가는 약 {koRate60}원까지 올라갑니다. 한국 세금은 이렇게 역산한 월수입의 1년 치에 종합소득세 누진세율(6~45%)을 적용하고 지방소득세 10%와 지역가입자 건강보험료율 {health}%를 더해 추정하며, 미국(USD) 탭은 자영업세와 연방소득세를 반영합니다. 수입이 들쭉날쭉하다면 성수기와 비수기 목표를 각각 넣어 보고 두 단가의 차이를 견적 범위로 삼을 수도 있습니다. 입력값은 브라우저에 저장되어 다음에 다시 열어도 이어서 조정할 수 있고, 결과는 '단가 계산 결과' 이미지로 내려받아 기록해 둘 수 있습니다. 견적서를 쓰거나 단가를 협상하기 전에 여유분까지 포함한 권장 단가를 확인하는 용도로 쓰기 좋습니다.",
     useCases: [
       {
         icon: '💼',
@@ -61,11 +61,11 @@ export const FREELANCE_RATE_SEO: { ko: SeoContent; en: SeoContent } = {
       },
       {
         q: '3.3% 원천징수는 계산에 반영되나요?',
-        a: '프리랜서(사업소득자)가 용역 대금을 받을 때 떼이는 3.3%는 소득세 3%와 지방소득세 0.3%를 미리 내는 원천징수이고, 다음 해 5월 종합소득세 신고 때 실제 세액과 정산됩니다. 이 계산기는 3.3%를 따로 빼지 않고 1년 치 최종 세금을 추정합니다. 목표 순수익과 고정지출을 합한 금액을 12개월로 환산해 종합소득세 누진세율(6~45%)을 적용하고, 그 세액의 10%를 지방소득세로 더하는 방식입니다. 필요경비나 기본공제는 빼지 않으므로 실제 신고 세액보다 높게 잡힐 수 있습니다.',
+        a: '프리랜서(사업소득자)가 용역 대금을 받을 때 떼이는 3.3%는 소득세 3%와 지방소득세 0.3%를 미리 내는 원천징수이고, 다음 해 5월 종합소득세 신고 때 실제 세액과 정산됩니다. 이 계산기는 3.3%를 따로 빼지 않고 1년 치 최종 세금을 추정합니다. 세금을 내고도 목표 순수익과 고정지출이 남는 월수입을 찾은 뒤, 그 1년 치에 종합소득세 누진세율(6~45%)을 적용하고 세액의 10%를 지방소득세로 더하는 방식입니다. 필요경비나 기본공제는 빼지 않으므로 실제 신고 세액보다 높게 잡힐 수 있습니다.',
       },
       {
         q: '건강보험료와 4대보험은 어떻게 반영되나요?',
-        a: '대한민국 탭에서는 목표 순수익과 고정지출을 합한 월 금액에 {krYear}년 지역가입자 건강보험료율 {health}%를 곱해 건강보험료를 단순 추정합니다. 실제 지역가입자 보험료는 소득뿐 아니라 주택·토지 같은 재산에 따라 달라지고(자동차에 붙던 보험료는 폐지), 장기요양보험료도 별도로 붙기 때문에 실제 부담은 더 클 수 있습니다. 국민연금과 고용·산재보험은 계산에 포함되지 않으니 납부 중이라면 고정지출 항목으로 직접 추가해 주세요.',
+        a: '대한민국 탭에서는 세금을 내고도 목표 순수익과 고정지출이 남도록 역산한 월수입(버퍼 제외)에 {krYear}년 지역가입자 건강보험료율 {health}%를 곱해 건강보험료를 단순 추정합니다. 실제 지역가입자 보험료는 소득뿐 아니라 주택·토지 같은 재산에 따라 달라지고(자동차에 붙던 보험료는 폐지), 장기요양보험료도 별도로 붙기 때문에 실제 부담은 더 클 수 있습니다. 국민연금과 고용·산재보험은 계산에 포함되지 않으니 납부 중이라면 고정지출 항목으로 직접 추가해 주세요.',
       },
       {
         q: '미국(USD) 탭은 어떤 세금을 반영하나요?',
@@ -80,7 +80,7 @@ export const FREELANCE_RATE_SEO: { ko: SeoContent; en: SeoContent } = {
   en: {
     title: 'What Is the Freelance Rate Calculator?',
     description:
-      "The Freelance Rate Calculator works backward from the money you want to keep each month to the hourly rate you need to charge. It adds your monthly fixed costs to your after-tax income goal, estimates the taxes on that amount, adds a 10% safety buffer, and divides the total by your billable hours — your monthly work hours multiplied by your work efficiency. For example, on the United States (USD) tab, a $5,000 monthly take-home goal plus $1,600 of fixed costs (the $1,500 Rent and $100 Software presets), 160 work hours and 80% efficiency gives estimated {usYear} taxes of about ${usTax} (roughly ${usSe} of self-employment tax and ${usFed} of federal income tax) and a buffer of about ${usBuffer}. That makes the monthly gross needed about ${usTotal}, and dividing it by 128 billable hours gives a recommended rate of ${usRate} per hour. Drop efficiency to 60% and the rate climbs to about ${usRate60}. The US tab uses {usYear} self-employment tax and federal brackets with the single-filer standard deduction; the South Korea (KRW) tab uses Korea's progressive income tax, 10% local income tax and a simplified {health}% health insurance rate. Use it to find the floor below which a project stops paying for itself — before you send a quote or negotiate a raise.",
+      "The Freelance Rate Calculator works backward from the money you want to keep each month to the hourly rate you need to charge. It adds your monthly fixed costs to your after-tax income goal, solves for the monthly income that still leaves that amount after taxes, adds a 10% safety buffer, and divides the total by your billable hours — your monthly work hours multiplied by your work efficiency. For example, on the United States (USD) tab, a $5,000 monthly take-home goal plus $1,600 of fixed costs (the $1,500 Rent and $100 Software presets), 160 work hours and 80% efficiency gives estimated {usYear} taxes of about ${usTax} (roughly ${usSe} of self-employment tax and ${usFed} of federal income tax) and a buffer of about ${usBuffer}. That makes the monthly gross needed about ${usTotal}, and dividing it by 128 billable hours gives a recommended rate of ${usRate} per hour. Drop efficiency to 60% and the rate climbs to about ${usRate60}. The US tab uses {usYear} self-employment tax and federal brackets with the single-filer standard deduction; the South Korea (KRW) tab uses Korea's progressive income tax, 10% local income tax and a simplified {health}% health insurance rate. Use it to find a rate that covers your goal, your costs and a safety margin — before you send a quote or negotiate a raise.",
     useCases: [
       {
         icon: '💼',
@@ -136,7 +136,7 @@ export const FREELANCE_RATE_SEO: { ko: SeoContent; en: SeoContent } = {
       },
       {
         q: 'How are Korean taxes estimated?',
-        a: 'The South Korea tab annualizes your net income goal plus fixed costs, applies the progressive national income tax rates (6–45%), adds 10% of that as local income tax, and adds health insurance at a simplified {health}% of monthly income ({krYear} rate). No deductions are subtracted, and long-term care insurance and national pension are not included. The 3.3% withheld from Korean freelance payments (3% income tax plus 0.3% local tax) is only a prepayment settled at the May tax filing, so it is not subtracted separately.',
+        a: 'The South Korea tab finds the monthly income that leaves your net income goal plus fixed costs after tax, annualizes it, applies the progressive national income tax rates (6–45%), adds 10% of that as local income tax, and adds health insurance at a simplified {health}% of monthly income ({krYear} rate). No deductions are subtracted, and long-term care insurance and national pension are not included. The 3.3% withheld from Korean freelance payments (3% income tax plus 0.3% local tax) is only a prepayment settled at the May tax filing, so it is not subtracted separately.',
       },
       {
         q: 'Where are my inputs stored?',
