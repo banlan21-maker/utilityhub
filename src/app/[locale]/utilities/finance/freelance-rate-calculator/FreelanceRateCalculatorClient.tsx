@@ -5,6 +5,7 @@ import { useLocale } from 'next-intl';
 import NavigationActions from '@/app/components/NavigationActions';
 import ToolHeader from '@/app/components/ToolHeader';
 import RelatedTools from '@/app/components/RelatedTools';
+import ShareBar from '@/app/components/ShareBar';
 import s from './frc.module.css';
 import { ui } from '@/app/components/ui';
 import { US_TAX, calcRate, currentRateYear, type RateCountry } from '@/lib/freelanceRate';
@@ -489,6 +490,7 @@ export default function FreelanceRateCalculatorClient({ initialYears }: { initia
       </section>
 
       {/* 추천 도구 */}
+      <ShareBar title={isKo ? '프리랜서 단가 계산기' : 'Freelance Rate Calculator'} description={isKo ? '세금을 내고도 목표 금액이 남는 시간당 단가를 계산해 보세요.' : 'Find the hourly rate that leaves your target income after tax.'} />
       <RelatedTools toolId="utilities/finance/freelance-rate-calculator" />
     </div>
   );
