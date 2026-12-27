@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import {Link} from '@/i18n/routing';
+import BrandLogo from './BrandLogo';
 import LanguageSwitcher from './LanguageSwitcher';
 import {useTranslations} from 'next-intl';
 
@@ -58,7 +59,7 @@ export default function Header() {
           alignItems: 'center',
           gap: '0.5rem'
         }}>
-          <span style={{ fontSize: '1.5rem' }}>🛠️</span>
+          <BrandLogo size={30} />
           {t('title')}
         </Link>
 

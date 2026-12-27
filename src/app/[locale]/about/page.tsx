@@ -4,6 +4,7 @@ import { getTotalToolCount } from '@/lib/categoryUtils';
 import { hasSupportLinks } from '@/config/monetization';
 import { Link } from '@/i18n/routing';
 import NavigationActions from '@/app/components/NavigationActions';
+import BrandLogo from '@/app/components/BrandLogo';
 import s from './about.module.css';
 
 export async function generateMetadata({
@@ -69,7 +70,7 @@ export default async function AboutPage({
 
       {/* Hero Header */}
       <header className={s.hero}>
-        <div className={s.heroIcon}>🛠️</div>
+        <div className={s.heroIcon}><BrandLogo size={72} /></div>
         <h1 className={s.heroTitle}>{t('title')}</h1>
         <p className={s.heroSub}>{t('hero_sub')}</p>
       </header>

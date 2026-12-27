@@ -19,9 +19,9 @@
 }
 
 .heroIcon {
-  font-size: 3rem;
   margin-bottom: 1.25rem;
-  display: block;
+  display: flex;
+  justify-content: center;
 }
 
 .heroTitle {

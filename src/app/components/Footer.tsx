@@ -4,6 +4,7 @@ import React from "react";
 import { Link } from "@/i18n/routing";
 import { useLocale, useTranslations } from "next-intl";
 import { hasSupportLinks } from "@/config/monetization";
+import BrandLogo from "./BrandLogo";
 import {
   Mail,
   ExternalLink,
@@ -69,8 +70,8 @@ export default function Footer() {
           {/* Brand Identity Section */}
           <div className="md:col-span-4 flex flex-col gap-6">
             <Link href="/" className="flex items-center gap-2 group w-fit">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-violet-500/20 group-hover:scale-105 transition-transform duration-300">
-                <span className="text-xl">🛠️</span>
+              <div className="group-hover:scale-105 transition-transform duration-300">
+                <BrandLogo size={40} />
               </div>
               <span className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
                 Utility Hub
