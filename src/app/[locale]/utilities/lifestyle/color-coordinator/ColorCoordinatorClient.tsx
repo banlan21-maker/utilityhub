@@ -1,17 +1,19 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'next-intl';
-import { Plus, X, Download, RotateCcw, Check, AlertTriangle, Info } from 'lucide-react';
+import { Plus, X, Download, RotateCcw, Check, AlertTriangle, Info, Link2 } from 'lucide-react';
 import NavigationActions from '@/app/components/NavigationActions';
 import ToolHeader from '@/app/components/ToolHeader';
 import ShareBar from '@/app/components/ShareBar';
 import RelatedTools from '@/app/components/RelatedTools';
 import {
-  PALETTE, SEASONS, SLOT_ORDER, STYLES, analyze, computeLook, lightness, nearestName, styleName,
+  PALETTE, SEASONS, SLOT_ORDER, STYLES, analyze, decodeOutfit, encodeOutfit, lightness, nearestName, recommend, styleName,
   type LookType, type SeasonKey, type SlotKey, type SlotsMap,
 } from '@/lib/outfitColor';
-import OutfitFigure, { FIG_H, FIG_W, type HairStyle } from './OutfitFigure';
+import { FIG_H, FIG_W, type HairStyle } from './OutfitFigure';
+import Mannequin from './Mannequin';
+import type { MannequinScene } from './mannequin/scene';
 import { trackEvent } from '@/lib/track';
 import s from './color-coordinator.module.css';
 import { ui } from '@/app/components/ui';
@@ -41,12 +43,22 @@ const SKINS = [
 ];
 
 const LOOKS: { key: LookType; emoji: string; ko: string; en: string; descKo: string; descEn: string }[] = [
-  { key: 'daily', emoji: '☀️', ko: '데일리', en: 'Daily', descKo: '뉴트럴 매치', descEn: 'Neutral match' },
-  { key: 'point', emoji: '🎯', ko: '포인트', en: 'Point', descKo: '보색 한 곳', descEn: 'One accent' },
-  { key: 'soft', emoji: '🌸', ko: '소프트', en: 'Soft', descKo: '톤온톤', descEn: 'Tone-on-tone' },
+  { key: 'daily', emoji: '☀️', ko: '데일리', en: 'Daily', descKo: '기본색으로 무난하게', descEn: 'Easy basics' },
+  { key: 'point', emoji: '🎯', ko: '포인트', en: 'Point', descKo: '한 곳만 색을 준 조합', descEn: 'One pop of color' },
+  { key: 'soft', emoji: '🌸', ko: '소프트', en: 'Soft', descKo: '비슷한 색으로 은은하게', descEn: 'Tone-on-tone' },
 ];
 
 const SEASON_TABS: SeasonKey[] = ['all', 'spring', 'summer', 'autumn', 'winter'];
+
+// ── 저장·링크: '아이템들~피부번호·머리·계절' 한 줄 (예: 0bucket1E1F23.….1sneakersF5F5F2~1s0) ──
+const STORE_KEY = 'utilhub-ootd';
+interface Outfit { slots: SlotsMap; skin: string; hair: HairStyle; season: SeasonKey }
+const packOutfit = (o: Outfit) => `${encodeOutfit(o.slots)}~${SKINS.findIndex((k) => k.hex === o.skin)}${o.hair === 'long' ? 'l' : 's'}${SEASON_TABS.indexOf(o.season)}`;
+function unpackOutfit(text: string | null): Outfit | null {
+  const m = /^([\w.]{1,120})~([0-4])([sl])([0-4])$/.exec(text ?? '');
+  const slots = m && decodeOutfit(m[1]);
+  return m && slots ? { slots, skin: SKINS[Number(m[2])].hex, hair: m[3] === 'l' ? 'long' : 'short', season: SEASON_TABS[Number(m[4])] } : null;
+}
 
 const FONT = '"Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif';
 
@@ -78,9 +90,62 @@ export default function ColorCoordinatorClient({ seo }: { seo?: React.ReactNode 
   const [season, setSeason] = useState<SeasonKey>('all');
   const [skin, setSkin] = useState(SKINS[1].hex);
   const [hair, setHair] = useState<HairStyle>('short');
-  const [look, setLook] = useState<{ key: LookType; variant: number } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [copied, setCopied] = useState('');
+  const [loaded, setLoaded] = useState(false);
+  const [is3d, setIs3d] = useState(false);
+  const [dock, setDock] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
+  const sceneRef = useRef<MannequinScene | null>(null);
+  const miniRef = useRef<HTMLCanvasElement>(null);
+  const figRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const dragging = useRef<{ slot: SlotKey; at: number } | null>(null);
+
+  const packed = packOutfit({ slots, skin, hair, season });
+
+  // 링크로 받은 코디 → 없으면 지난번에 하던 코디. 링크를 열어도 내 코디는 되돌리기로 돌아갈 수 있다
+  useEffect(() => {
+    void Promise.resolve().then(() => {
+      let mine: Outfit | null = null;
+      try { mine = unpackOutfit(localStorage.getItem(STORE_KEY)); } catch { /* 저장소 막힘 */ }
+      const hash = /^#c=(.+)$/.exec(window.location.hash);
+      const shared = hash && unpackOutfit(hash[1]);
+      if (hash) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+      const next = shared || mine;
+      if (next) { setSlots(next.slots); setSkin(next.skin); setHair(next.hair); setSeason(next.season); }
+      if (shared && mine) setHistory([mine.slots]);
+      setLoaded(true);
+    });
+    // 이 페이지를 띄워 둔 채 코디 링크를 붙여 넣으면 주소만 바뀌므로 새로 읽는다
+    const again = () => { if (window.location.hash.startsWith('#c=')) window.location.reload(); };
+    window.addEventListener('hashchange', again);
+    return () => window.removeEventListener('hashchange', again);
+  }, []);
+  useEffect(() => {
+    if (!loaded) return;
+    try { localStorage.setItem(STORE_KEY, packed); } catch { /* 저장 못 해도 그대로 쓸 수 있다 */ }
+  }, [packed, loaded]);
+
+  // 휴대폰: 마네킹이 화면 위로 사라지면 작은 미리보기 막대를 띄운다
+  useEffect(() => {
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const fig = figRef.current?.getBoundingClientRect(), grid = gridRef.current?.getBoundingClientRect();
+      if (fig && grid) setDock(fig.bottom < 150 && grid.bottom > 260);
+    };
+    const later = () => { frame ||= requestAnimationFrame(check); };
+    check();
+    window.addEventListener('scroll', later, { passive: true });
+    window.addEventListener('resize', later);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('scroll', later); window.removeEventListener('resize', later); };
+  }, []);
+  const onMode = useCallback((on: boolean) => setIs3d(on), []);
+  const setMini = useCallback((el: HTMLCanvasElement | null) => {
+    miniRef.current = el;
+    if (el) sceneRef.current?.invalidate();
+  }, []);
 
   const harmony = useMemo(() => analyze(slots, season), [slots, season]);
   const label = (k: SlotKey) => (isKo ? SLOT_LABEL[k].ko : SLOT_LABEL[k].en);
@@ -89,15 +154,20 @@ export default function ColorCoordinatorClient({ seo }: { seo?: React.ReactNode 
     return `${n.exact ? '' : '≈ '}${isKo ? n.ko : n.en}`;
   };
 
+  const suggestions = useMemo(() => recommend(selected, slots, season), [selected, slots, season]);
+
   const update = (next: SlotsMap) => {
-    setHistory((h) => [...h.slice(-19), slots]);
+    dragging.current = null;
+    setHistory((h) => [...h.slice(-29), slots]);
     setSlots(next);
   };
   const undo = () => {
     if (!history.length) return;
-    setSlots(history[history.length - 1]);
+    const prev = history[history.length - 1];
+    dragging.current = null;
+    setSlots(prev);
     setHistory(history.slice(0, -1));
-    setLook(null);
+    if (!prev[selected].active) setSelected('top');
   };
 
   const isDress = slots.top.style === 'dress';
@@ -111,7 +181,13 @@ export default function ColorCoordinatorClient({ seo }: { seo?: React.ReactNode 
   const selectSlot = (k: SlotKey) => { if (slots[k].active) setSelected(k); };
   const pickColor = (hex: string) => {
     update({ ...slots, [selected]: { ...slots[selected], color: hex.toUpperCase() } });
-    setLook(null);
+  };
+  // 색 고르는 창에서 끌면 색이 수십 번 바뀐다 — 한 번 고른 것으로 묶어 되돌리기를 아낀다
+  const pickCustom = (hex: string) => {
+    const now = Date.now(), d = dragging.current;
+    if (d && d.slot === selected && now - d.at < 1500) setSlots((cur) => ({ ...cur, [selected]: { ...cur[selected], color: hex.toUpperCase() } }));
+    else pickColor(hex);
+    dragging.current = { slot: selected, at: now };
   };
   // 모양 바꾸기. 원피스는 하의를 끄고, 원피스에서 다른 상의로 바꾸면 하의를 다시 켠다
   const pickStyle = (style: string) => {
@@ -119,10 +195,15 @@ export default function ColorCoordinatorClient({ seo }: { seo?: React.ReactNode 
     if (selected === 'top') next.bottom = { ...slots.bottom, active: style !== 'dress' };
     update(next);
   };
-  const applyLook = (key: LookType) => {
-    const variant = look?.key === key ? look.variant + 1 : 0;
-    setLook({ key, variant });
-    update(computeLook(key, selected, slots, variant));
+  const copyLink = async () => {
+    const url = `${window.location.origin}${window.location.pathname}#c=${packed}`;
+    trackEvent('ootd:link');
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(packed);
+    } catch {
+      window.prompt(isKo ? '아래 주소를 복사하세요' : 'Copy this link', url);
+    }
   };
 
   const figLabel = (isKo ? '코디 미리보기: ' : 'Outfit preview: ')
@@ -135,14 +216,21 @@ export default function ColorCoordinatorClient({ seo }: { seo?: React.ReactNode 
     setSaving(true);
     trackEvent('ootd:save');
     try {
-      const clone = svg.cloneNode(true) as SVGSVGElement;
-      clone.querySelectorAll('[data-ui]').forEach((n) => n.remove());
-      clone.setAttribute('width', String(FIG_W * 3));
-      clone.setAttribute('height', String(FIG_H * 3));
-      clone.removeAttribute('style');
-      const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)], { type: 'image/svg+xml;charset=utf-8' }));
-      const img = new Image();
-      await new Promise<void>((res, rej) => { img.onload = () => res(); img.onerror = () => rej(new Error('svg')); img.src = url; });
+      const fx = 48, fy = 150, fw = 500, fh = Math.round((fw * FIG_H) / FIG_W);
+      let figure: CanvasImageSource;
+      if (sceneRef.current) figure = sceneRef.current.snapshot(fw * 2, fh * 2);
+      else {
+        const clone = svg.cloneNode(true) as SVGSVGElement;
+        clone.querySelectorAll('[data-ui]').forEach((n) => n.remove());
+        clone.setAttribute('width', String(FIG_W * 3));
+        clone.setAttribute('height', String(FIG_H * 3));
+        clone.removeAttribute('style');
+        const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)], { type: 'image/svg+xml;charset=utf-8' }));
+        const img = new Image();
+        await new Promise<void>((res, rej) => { img.onload = () => res(); img.onerror = () => rej(new Error('svg')); img.src = url; });
+        URL.revokeObjectURL(url);
+        figure = img;
+      }
 
       const W = 1080, H = 1350;
       const canvas = document.createElement('canvas');
@@ -153,14 +241,18 @@ export default function ColorCoordinatorClient({ seo }: { seo?: React.ReactNode 
       ctx.fillRect(0, 0, W, H);
 
       // 마네킹 카드
-      const fx = 48, fy = 150, fw = 500, fh = (fw * FIG_H) / FIG_W;
       ctx.save();
       ctx.beginPath();
       ctx.roundRect(fx, fy, fw, fh, 28);
       ctx.clip();
-      ctx.drawImage(img, fx, fy, fw, fh);
+      const bg = ctx.createRadialGradient(fx + fw / 2, fy + fh * 0.28, 20, fx + fw / 2, fy + fh * 0.4, fh * 0.75);
+      bg.addColorStop(0, '#FFFFFF');
+      bg.addColorStop(1, '#E3DEEE');
+      ctx.fillStyle = bg;
+      ctx.fillRect(fx, fy, fw, fh);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(figure, fx, fy, fw, fh);
       ctx.restore();
-      URL.revokeObjectURL(url);
 
       // 제목
       ctx.fillStyle = '#1E1B2E';
@@ -224,7 +316,7 @@ export default function ColorCoordinatorClient({ seo }: { seo?: React.ReactNode 
 
       ctx.fillStyle = '#9A95A8';
       ctx.font = `500 22px ${FONT}`;
-      ctx.fillText(isKo ? 'theutilhub.com · OOTD 컬러 코디네이터' : 'theutilhub.com · OOTD Color Coordinator', 48, H - 52);
+      ctx.fillText(isKo ? 'theutilhub.com · 코디 색상 추천' : 'theutilhub.com · Outfit Color Coordinator', 48, H - 52);
 
       const a = document.createElement('a');
       a.download = `ootd-${new Date().toISOString().slice(0, 10)}.png`;
@@ -249,16 +341,35 @@ export default function ColorCoordinatorClient({ seo }: { seo?: React.ReactNode 
 
       <ToolHeader
         icon="🧥"
-        title={isKo ? 'OOTD 컬러 코디네이터' : 'OOTD Color Coordinator'}
+        title={isKo ? '코디 색상 추천' : 'Outfit Color Coordinator'}
         subtitle={isKo
-          ? '마네킹에 색을 입혀 보고, 퍼스널 컬러와 조합 원칙으로 바로 점검하세요'
-          : 'Dress a mannequin in color and check the outfit against personal color and styling rules'}
+          ? '가진 옷 색을 하나 고르면 어울리는 조합을 추천하고, 돌려 보는 입체 마네킹에 바로 입혀 줍니다'
+          : 'Pick the color of one piece you own, get matching outfits, and see them on a 3D mannequin you can turn'}
       />
 
-      <div className={s.mainGrid}>
+      {dock && (
+        <div className={s.dock}>
+          {is3d && <button type="button" className={s.dockFig} onClick={() => figRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })} aria-label={isKo ? '마네킹으로 올라가기' : 'Back to the mannequin'}>
+            <canvas ref={setMini} width={132} height={216} />
+          </button>}
+          <div className={s.dockMain}>
+            <div className={s.dockDots} role="group" aria-label={isKo ? '아이템 선택' : 'Select piece'}>
+              {SLOT_ORDER.filter((k) => slots[k].active).map((k) => (
+                <button key={k} type="button" className={selected === k ? s.dockOn : ''} aria-pressed={selected === k} onClick={() => selectSlot(k)}>
+                  <span style={{ background: slots[k].color }} />{label(k)}
+                </button>
+              ))}
+            </div>
+            <p className={s[`v_${harmony.verdict}`]}>{isKo ? harmony.ko : harmony.en}</p>
+          </div>
+        </div>
+      )}
+
+      <div className={s.mainGrid} ref={gridRef}>
         {/* 마네킹 */}
-        <div className={s.figCard}>
-          <OutfitFigure
+        <div className={s.figCard} ref={figRef}>
+          <Mannequin
+            isKo={isKo}
             slots={slots}
             skin={skin}
             hair={hair}
@@ -267,6 +378,9 @@ export default function ColorCoordinatorClient({ seo }: { seo?: React.ReactNode 
             onAddHat={() => toggleSlot('hat', true)}
             label={figLabel}
             svgRef={svgRef}
+            sceneRef={sceneRef}
+            miniRef={miniRef}
+            onMode={onMode}
           />
           <div className={s.skinRow} role="group" aria-label={isKo ? '피부 톤' : 'Skin tone'}>
             {SKINS.map((t) => (
@@ -289,7 +403,7 @@ export default function ColorCoordinatorClient({ seo }: { seo?: React.ReactNode 
               </button>
             ))}
           </div>
-          <p className={s.figHint}>{isKo ? '옷을 누르면 그 아이템이 선택됩니다' : 'Tap a garment to select it'}</p>
+          <p className={s.figHint}>{is3d ? (isKo ? '좌우로 끌면 돌아가고, 옷을 누르면 선택됩니다' : 'Drag to turn, tap a garment to select it') : (isKo ? '옷을 누르면 그 아이템이 선택됩니다' : 'Tap a garment to select it')}</p>
         </div>
 
         {/* 아이템 */}
@@ -335,6 +449,45 @@ export default function ColorCoordinatorClient({ seo }: { seo?: React.ReactNode 
               );
             })}
           </ul>
+        </section>
+
+        {/* 추천 조합 */}
+        <section className={`${ui.card} ${s.card} ${s.looks}`} aria-labelledby="cc-looks">
+          <h2 id="cc-looks" className={`${ui.cardTitle} ${s.cardTitle}`}>{isKo ? '어울리는 조합 추천' : 'Matching outfits'}</h2>
+          <p className={s.lookBase}>
+            {isKo
+              ? <><b>{label(selected)} · {colorName(cur.color)}</b> 색은 그대로 두고 나머지를 맞춘 조합입니다. 누르면 바로 입혀 봅니다.</>
+              : <>These keep your <b>{label(selected).toLowerCase()} · {colorName(cur.color)}</b> and match the rest. Tap one to try it on.</>}
+            {seasonInfo && (isKo ? ` 상의·아우터·모자는 ${seasonInfo.ko} 색으로 골랐습니다.` : ` Tops, outer layers and hats use ${seasonInfo.en} colors.`)}
+          </p>
+          {LOOKS.map((l) => {
+            const list = suggestions.filter((x) => x.look === l.key);
+            if (!list.length) return null;
+            return (
+              <div key={l.key} className={s.lookRow} role="group" aria-label={isKo ? l.ko : l.en}>
+                <p><span aria-hidden="true">{l.emoji}</span> <b>{isKo ? l.ko : l.en}</b> <span>{isKo ? l.descKo : l.descEn}</span></p>
+                <div className={s.lookCards}>
+                  {list.map((x) => {
+                    const items = SLOT_ORDER.filter((k) => x.slots[k].active);
+                    const on = items.every((k) => x.slots[k].color === slots[k].color);
+                    return (
+                      <button
+                        key={items.map((k) => x.slots[k].color).join()}
+                        type="button"
+                        className={`${s.lookCard} ${on ? s.lookCardOn : ''}`}
+                        aria-pressed={on}
+                        aria-label={items.map((k) => `${label(k)} ${colorName(x.slots[k].color)}`).join(', ')}
+                        title={items.map((k) => `${label(k)} ${colorName(x.slots[k].color)}`).join('\n')}
+                        onClick={() => { if (!on) update(x.slots); }}
+                      >
+                        {items.map((k) => <span key={k} className={s[`bar_${k}`]} style={{ background: x.slots[k].color }} />)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
         </section>
 
         {/* 팔레트 */}
@@ -404,33 +557,9 @@ export default function ColorCoordinatorClient({ seo }: { seo?: React.ReactNode 
               type="color"
               className={s.hiddenInput}
               value={cur.color.toLowerCase()}
-              onChange={(e) => pickColor(e.target.value)}
+              onChange={(e) => pickCustom(e.target.value)}
             />
           </label>
-        </section>
-
-        {/* 룩 추천 */}
-        <section className={`${ui.card} ${s.card} ${s.looks}`} aria-labelledby="cc-looks">
-          <h2 id="cc-looks" className={`${ui.cardTitle} ${s.cardTitle}`}>{isKo ? '룩 자동 추천' : 'Auto looks'}</h2>
-          <p className={s.lookBase}>
-            {isKo
-              ? <>기준: <b>{label(selected)} · {colorName(cur.color)}</b> — 나머지 아이템 색을 채웁니다. 같은 버튼을 다시 누르면 다른 조합.</>
-              : <>Base: <b>{label(selected)} · {colorName(cur.color)}</b> — fills in the other pieces. Press again for another variation.</>}
-          </p>
-          <div className={s.lookBtns}>
-            {LOOKS.map((l) => (
-              <button
-                key={l.key}
-                type="button"
-                className={`${ui.chip} ${s.lookBtn} ${look?.key === l.key ? ui.chipActive : ''}`}
-                onClick={() => applyLook(l.key)}
-              >
-                <span className={s.lookEmoji} aria-hidden="true">{l.emoji}</span>
-                <span className={s.lookName}>{isKo ? l.ko : l.en}</span>
-                <span className={s.lookDesc}>{isKo ? l.descKo : l.descEn}</span>
-              </button>
-            ))}
-          </div>
         </section>
 
         {/* 조합 점검 */}
@@ -447,15 +576,21 @@ export default function ColorCoordinatorClient({ seo }: { seo?: React.ReactNode 
           </ul>
         </section>
 
-        <button type="button" className={`${ui.button} ${ui.primary} ${ui.lg} ${ui.block} ${s.saveBtn}`} onClick={handleSave} disabled={saving}>
+        <div className={s.saveRow}>
+        <button type="button" className={`${ui.button} ${ui.primary} ${ui.lg} ${ui.block}`} onClick={handleSave} disabled={saving}>
           <Download size={18} />
-          {saving ? (isKo ? '이미지 만드는 중…' : 'Creating image…') : (isKo ? '코디 저장 (PNG 1080×1350)' : 'Save outfit (PNG 1080×1350)')}
+          {saving ? (isKo ? '이미지 만드는 중…' : 'Creating image…') : (isKo ? '코디 이미지 저장 (PNG)' : 'Save outfit image (PNG)')}
         </button>
+        <button type="button" className={`${ui.button} ${ui.secondary} ${ui.lg} ${ui.block}`} onClick={copyLink}>
+          <Link2 size={18} /> {isKo ? '코디 링크 복사' : 'Copy outfit link'}
+        </button>
+        <p role="status">{copied === packed ? (isKo ? '코디 링크를 복사했어요. 열면 이 코디가 그대로 보입니다.' : 'Link copied. Opening it shows this exact outfit.') : (isKo ? '지금 코디는 이 브라우저에 자동으로 저장되어 다음에 이어서 볼 수 있습니다.' : 'Your outfit is kept in this browser, so you can pick up where you left off.')}</p>
+        </div>
       </div>
 
       <ShareBar
-        title={isKo ? 'OOTD 컬러 코디네이터' : 'OOTD Color Coordinator'}
-        description={isKo ? '마네킹에 코디 색을 입혀 보고 퍼스널 컬러·조합 원칙으로 점검하는 무료 도구' : 'Try outfit colors on a mannequin and check them against personal color and styling rules — free.'}
+        title={isKo ? '코디 색상 추천' : 'Outfit Color Coordinator'}
+        description={isKo ? '가진 옷 색에 어울리는 조합을 추천받고 입체 마네킹에 입혀 보는 무료 도구' : 'Get matching outfit colors and try them on a 3D mannequin — free.'}
       />
       <RelatedTools toolId="utilities/lifestyle/color-coordinator" />
       {seo}

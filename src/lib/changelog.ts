@@ -13,6 +13,7 @@ export interface ChangeEntry {
 }
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-30', type: 'update', href: '/utilities/lifestyle/color-coordinator', ko: '코디 색상 추천 — 돌려 보는 3D 마네킹, 어울리는 조합 최대 12개 추천, 코디 링크, 상의·하의 색별 기준표', en: 'Outfit Color Coordinator — 3D mannequin you can turn, up to 12 matching outfits, shareable link, and color charts' },
   { date: '2026-12-30', type: 'update', href: '/utilities/lifestyle/gym-plate-calc', ko: '1RM·바벨 원판 계산기 — kg·lb 전환, 계산식 4개 비교, 강도(%)·반복 횟수별 훈련 무게표, 바 무게 직접 입력, 가진 원판만으로 맞추기', en: '1RM & Plate Calculator — lb and kg, four formulas, % of 1RM and rep charts, custom bars, and loading with only the plates you own' },
   { date: '2026-12-30', type: 'update', href: '/utilities/utility/cut-list-optimizer', ko: '형강 절단 배치 계산기 — 보유 잔재 먼저 쓰기, 긴 부재 이어붙이기, 사선 절단 맞대기 배치와 표시 위치 추가', en: 'Steel Cut List Optimizer — use remnants first, splice long parts, and nest miter cuts with marking positions' },
   { date: '2026-12-30', type: 'new', href: '/utilities/utility/cut-list-optimizer', ko: '형강 절단 배치 계산기 — H빔·앵글·각관·환봉 필요 본수, 본별 절단 배치 그림, 원자재·부재 중량, PDF 절단 지시서와 엑셀', en: 'Steel Cut List Optimizer — bars to buy, a cut plan for each bar, weights and yield, with PDF and Excel export' },

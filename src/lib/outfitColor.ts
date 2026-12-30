@@ -1,4 +1,4 @@
-// OOTD 컬러 코디네이터의 색 계산 (화면과 분리해 검증 가능하게 둔다)
+// 코디 색상 추천의 색 계산 (화면과 분리해 검증 가능하게 둔다)
 
 export type SlotKey = 'hat' | 'outer' | 'top' | 'bottom' | 'shoes';
 export type LookType = 'daily' | 'point' | 'soft';
@@ -258,22 +258,23 @@ export const hueDiff = (a: number, b: number) => { const d = Math.abs(a - b) % 3
 export type ColorKind = 'neutral' | 'earth' | 'denim' | 'accent';
 export function colorKind(hex: string): ColorKind {
   const [h, s, l] = hexToHsl(hex);
-  if (s < 14 || l > 94 || l < 11 || (l > 88 && s < 55)) return 'neutral';
-  if (h >= 15 && h <= 75 && s < 62 && l >= 14 && l <= 88 && !(s > 45 && l > 40 && l < 65)) return 'earth';
-  if (h >= 195 && h <= 235 && s < 50 && l < 70) return 'denim';
+  if (s < 14 || l > 94 || l < 11 || (l > 88 && (s < 55 || (h >= 30 && h <= 60)))) return 'neutral'; // 아이보리·크림 포함
+  if (h >= 15 && h <= 75 && s < 62 && l >= 14 && l <= 88 && !(s > 50 && l > 40 && l < 65)) return 'earth';
+  if (h >= 5 && h <= 95 && s < 36 && l >= 14 && l <= 70) return 'earth'; // 로즈브라운·아미그린처럼 탁한 갈색·국방색
+  if (h >= 195 && h <= 235 && l < 70 && (s < 40 || (s < 50 && l < 30))) return 'denim'; // 선명한 코발트는 제외
   return 'accent';
 }
 export const isBasic = (hex: string) => colorKind(hex) !== 'accent';
 
-/** 색 온도: 웜(빨강~노랑·어스 톤), 쿨(청록~보라), 중간 */
+/** 색 온도: 웜(주황 기 빨강~노랑·어스 톤), 쿨(청록~보라, 와인·핑크처럼 푸른 기가 도는 빨강), 중간 */
 export function temperature(hex: string): 'warm' | 'cool' | 'neutral' {
   const k = colorKind(hex);
   if (k === 'neutral') return 'neutral';
   if (k === 'earth') return 'warm';
   if (k === 'denim') return 'cool';
   const [h] = hexToHsl(hex);
-  if (h <= 70 || h >= 345) return 'warm';
-  if (h >= 140 && h <= 320) return 'cool';
+  if (h <= 70 || h >= 355) return 'warm';
+  if (h >= 140 && h <= 352) return 'cool';
   return 'neutral';
 }
 
@@ -345,6 +346,7 @@ export function computeLook(look: LookType, base: SlotKey, slots: SlotsMap, vari
   } else {
     // 소프트: 유사색·톤온톤 — 같은 계열에서 명도 단계만 바꾼다
     const dir = v % 2 === 0 ? 1 : -1;
+    const depth = v % 4 < 2 ? 1 : 0.6; // 3·4번째는 밝기 차이를 줄여 더 은은하게
     const kind = colorKind(baseHex);
     const sat = kind === 'accent' ? bs * 0.75 : kind === 'neutral' ? (v % 2 === 0 ? Math.min(bs, 8) : 16) : bs * 0.85;
     const baseHue = kind === 'neutral' && v % 2 === 1 ? 35 : bh;
@@ -360,7 +362,7 @@ export function computeLook(look: LookType, base: SlotKey, slots: SlotsMap, vari
     for (const k of SLOT_ORDER) {
       const st = steps[k];
       if (!st) continue;
-      set(k, hslToHex(baseHue + st[0] * hueScale, sat, clamp(bl + st[1], 12, 93)));
+      set(k, hslToHex(baseHue + st[0] * hueScale, sat, clamp(bl + st[1] * depth, 12, 93)));
     }
   }
   // 아우터가 상의와 같은 색이면 겹쳐서 구분이 안 되므로 다른 기본색으로
@@ -373,10 +375,104 @@ export function computeLook(look: LookType, base: SlotKey, slots: SlotsMap, vari
   return next;
 }
 
+// ── 추천 목록 ──
+export interface Suggestion { look: LookType; slots: SlotsMap }
+const FACE: SlotKey[] = ['hat', 'outer', 'top'];
+
+/** 얼굴 가까운 색이 계절 팔레트에 맞는지 (조합 점검과 추천이 같은 기준) */
+export function fitsSeason(hex: string, season: SeasonKey): boolean {
+  if (season === 'all') return true;
+  return SEASONS[season].colors.some((c) => colorDistance(c.hex, hex) < 70)
+    || (colorKind(hex) === 'neutral' && (season === 'winter' || season === 'summer'));
+}
+
+const activeHexes = (slots: SlotsMap) => SLOT_ORDER.filter((k) => slots[k].active).map((k) => slots[k].color);
+
+/** 색이 3계열을 넘으면 기준·포인트가 아닌 아이템을 이미 쓴 색으로 바꿔 줄인다 */
+function tidy(slots: SlotsMap, fixed: SlotKey[], season: SeasonKey): SlotsMap {
+  let cur = slots;
+  const count = (s: SlotsMap) => countedFamilies(activeHexes(s)).length;
+  for (const k of ['hat', 'shoes', 'outer', 'bottom', 'top'] as SlotKey[]) {
+    if (count(cur) <= 3) break;
+    if (fixed.includes(k) || !cur[k].active) continue;
+    const own = cur[k].color;
+    let best = cur;
+    let bestScore = count(cur) * 1000;
+    for (const other of SLOT_ORDER) {
+      const hex = cur[other].color;
+      if (other === k || !cur[other].active) continue;
+      if ((k === 'outer' && colorDistance(hex, cur.top.color) < 40) || (k === 'top' && cur.outer.active && colorDistance(hex, cur.outer.color) < 40)) continue;
+      if ((k === 'bottom' && other === 'top') || (k === 'top' && other === 'bottom')) continue;
+      if (FACE.includes(k) && !fitsSeason(hex, season)) continue;
+      const cand = { ...cur, [k]: { ...cur[k], color: hex } };
+      const score = count(cand) * 1000 + Math.abs(lightness(hex) - lightness(own));
+      if (score < bestScore) { best = cand; bestScore = score; }
+    }
+    cur = best;
+  }
+  return cur;
+}
+
+/**
+ * 기준 아이템(base) 색에 맞춘 조합을 룩마다 최대 4개씩 만든다.
+ * 계절을 고르면 얼굴 가까운 아이템은 그 계절 팔레트 색으로 바꾸고, 점검에서 경고가 나오는 조합은 빼고 돌려준다.
+ */
+export function recommend(base: SlotKey, slots: SlotsMap, season: SeasonKey = 'all'): Suggestion[] {
+  const out: Suggestion[] = [];
+  const seen = new Set<string>();
+  for (const look of ['daily', 'point', 'soft'] as LookType[]) {
+    for (let v = 0; v < 4; v++) {
+      let next = computeLook(look, base, slots, v);
+      if (season !== 'all') {
+        for (const k of FACE) {
+          if (k === base || !next[k].active || fitsSeason(next[k].color, season)) continue;
+          const want = next[k].color;
+          const pick = SEASONS[season].colors
+            .filter((c) => k !== 'top' || base !== 'outer' || colorDistance(c.hex, next.outer.color) >= 40)
+            .filter((c) => k !== 'outer' || colorDistance(c.hex, next.top.color) >= 40)
+            .reduce((a, c) => (colorDistance(c.hex, want) < colorDistance(a.hex, want) ? c : a));
+          next = { ...next, [k]: { ...next[k], color: pick.hex } };
+        }
+      }
+      next = tidy(next, look === 'point' ? [base, pickAccentSlot(base, slots)] : [base], season);
+      const id = activeHexes(next).join();
+      if (seen.has(id) || analyze(next, season).verdict === 'warn') continue;
+      if (next.outer.active && colorDistance(next.outer.color, next.top.color) < 40) continue; // 겹쳐서 구분이 안 되는 조합
+      seen.add(id);
+      out.push({ look, slots: next });
+    }
+  }
+  return out;
+}
+
+// ── 저장·공유용 글자 (예: 0bucket1E1F23.1tee1F3354…) ──
+/** 아이템 순서대로 [켜짐][모양][색] 을 점으로 잇는다 */
+export const encodeOutfit = (slots: SlotsMap) =>
+  SLOT_ORDER.map((k) => `${slots[k].active ? 1 : 0}${slots[k].style}${slots[k].color.replace('#', '').toUpperCase()}`).join('.');
+
+/** 형식이 틀리거나 없는 모양이면 null */
+export function decodeOutfit(text: string): SlotsMap | null {
+  const parts = text.split('.');
+  if (parts.length !== SLOT_ORDER.length) return null;
+  const out = {} as SlotsMap;
+  for (let i = 0; i < parts.length; i++) {
+    const k = SLOT_ORDER[i];
+    const m = /^([01])([a-z]+)([0-9A-F]{6})$/.exec(parts[i]);
+    if (!m || !STYLES[k].some((s) => s.key === m[2])) return null;
+    const optional = k === 'hat' || k === 'outer';
+    const dress = k === 'bottom' && out.top.style === 'dress';
+    out[k] = { style: m[2], color: `#${m[3]}`, optional, active: optional ? m[1] === '1' : !dress };
+  }
+  return out;
+}
+
 // ── 조화 점검 ──
 export type CheckLevel = 'good' | 'ok' | 'warn';
 export interface HarmonyCheck { id: string; level: CheckLevel; ko: string; en: string }
 export interface Harmony { verdict: CheckLevel; ko: string; en: string; checks: HarmonyCheck[] }
+
+/** 색 수를 세는 색들. 흰색·회색·검정(아이보리·크림 포함)은 바탕으로 보고 세지 않는다 */
+const countedFamilies = (hexes: string[]) => colorFamilies(hexes.filter((h) => colorKind(h) !== 'neutral'));
 
 /** 색 계열로 묶기: 무채색은 밝기가 비슷하면 같은 색, 유채색은 색상 ±25° 안이면 같은 계열(톤온톤) */
 function colorFamilies(hexes: string[]): string[] {
@@ -398,13 +494,15 @@ export function analyze(slots: SlotsMap, season: SeasonKey = 'all'): Harmony {
   const hexes = items.map((i) => i.hex);
   const checks: HarmonyCheck[] = [];
 
-  // 1) 색 개수 — 전신 3색 이내가 정돈돼 보인다는 일반적인 코디 원칙
-  const n = colorFamilies(hexes).length;
-  checks.push(n <= 3
-    ? { id: 'count', level: 'good', ko: `색 계열 ${n}가지 — 3색 이내라 정돈돼 보입니다.`, en: `${n} color families — within the three-color rule, so it looks tidy.` }
-    : n === 4
-      ? { id: 'count', level: 'ok', ko: '색 계열 4가지 — 하나를 기본색(흰·검·네이비·베이지)으로 바꾸면 더 깔끔합니다.', en: '4 color families — swapping one for a basic (white, black, navy, beige) would look cleaner.' }
-      : { id: 'count', level: 'warn', ko: `색 계열 ${n}가지 — 색이 많아 산만해 보일 수 있어요. 3색 이내로 줄여 보세요.`, en: `${n} color families — it may look busy. Try keeping it to three.` });
+  // 1) 색 개수 — 전신 3색 이내가 정돈돼 보인다는 널리 쓰이는 코디 관습
+  const n = countedFamilies(hexes).length;
+  checks.push(n === 0
+    ? { id: 'count', level: 'good', ko: '흰색·회색·검정만 쓴 무채색 코디 — 색이 부딪힐 일이 없습니다.', en: 'All white, gray and black — nothing to clash.' }
+    : n <= 3
+      ? { id: 'count', level: 'good', ko: `색 ${n}가지(흰색·회색·검정 제외) — 3색 이내라 정돈돼 보입니다.`, en: `${n} color${n > 1 ? 's' : ''}, not counting white, gray and black — within the three-color rule.` }
+      : n === 4
+        ? { id: 'count', level: 'ok', ko: '색 4가지(흰색·회색·검정 제외) — 하나를 흰색·회색·검정으로 바꾸면 더 깔끔합니다.', en: '4 colors, not counting white, gray and black — swapping one for white, gray or black would look cleaner.' }
+        : { id: 'count', level: 'warn', ko: `색 ${n}가지(흰색·회색·검정 제외) — 산만해 보일 수 있어요. 3가지 이내로 줄여 보세요.`, en: `${n} colors, not counting white, gray and black — it may look busy. Try keeping it to three.` });
 
   // 2) 포인트 색
   const accents = colorFamilies(hexes.filter((h) => !isBasic(h)));
@@ -431,14 +529,14 @@ export function analyze(slots: SlotsMap, season: SeasonKey = 'all'): Harmony {
     // 원피스: 상·하의 대비 대신 신발과의 밝기 차이를 본다
     const dS = Math.abs(lightness(upper) - lightness(slots.shoes.color));
     checks.push(dS < 12
-      ? { id: 'contrast', level: 'ok', ko: `원피스와 신발 밝기가 비슷함(ΔL ${dS.toFixed(0)}) — 길게 이어져 보이지만 단조로울 수 있어요. 아우터나 모자로 변화를 주세요.`, en: `Dress and shoes are similar in lightness (ΔL ${dS.toFixed(0)}) — it lengthens the line but can look flat. Add an outer layer or hat.` }
-      : { id: 'contrast', level: 'good', ko: `원피스와 신발 밝기 차이 ΔL ${dS.toFixed(0)} — 실루엣이 또렷하게 마무리됩니다.`, en: `Dress/shoes lightness gap ΔL ${dS.toFixed(0)} — the silhouette ends crisply.` });
+      ? { id: 'contrast', level: 'ok', ko: `원피스와 신발 밝기가 비슷함(${dS.toFixed(0)}) — 길게 이어져 보이지만 단조로울 수 있어요. 아우터나 모자로 변화를 주세요.`, en: `Dress and shoes are similar in lightness (gap ${dS.toFixed(0)}) — it lengthens the line but can look flat. Add an outer layer or hat.` }
+      : { id: 'contrast', level: 'good', ko: `원피스와 신발 밝기 차이 ${dS.toFixed(0)} — 실루엣이 또렷하게 마무리됩니다.`, en: `Dress/shoes lightness gap ${dS.toFixed(0)} — the silhouette ends crisply.` });
   } else if (colorDistance(upper, lower) < 30) {
     checks.push({ id: 'contrast', level: 'ok', ko: '상의와 하의가 같은 색 — 셋업(원톤)처럼 보입니다. 의도했다면 신발이나 아우터로 변화를 주세요.', en: 'Top and bottom are the same color — it reads as a set (one-tone). Add contrast with shoes or an outer layer.' });
   } else if (dL < 12) {
-    checks.push({ id: 'contrast', level: 'ok', ko: `상·하의 밝기 차이가 작음(ΔL ${dL.toFixed(0)}) — 톤온톤으로 차분하지만 경계가 흐릿할 수 있어요.`, en: `Small lightness gap between top and bottom (ΔL ${dL.toFixed(0)}) — calm tone-on-tone, but the waistline may blur.` });
+    checks.push({ id: 'contrast', level: 'ok', ko: `상·하의 밝기 차이가 작음(${dL.toFixed(0)}) — 톤온톤으로 차분하지만 경계가 흐릿할 수 있어요.`, en: `Small lightness gap between top and bottom (${dL.toFixed(0)}) — calm tone-on-tone, but the waistline may blur.` });
   } else {
-    checks.push({ id: 'contrast', level: 'good', ko: `상·하의 밝기 차이 ΔL ${dL.toFixed(0)} — ${dL > 45 ? '선명한 대비로 또렷해 보입니다.' : '적당한 대비로 안정적입니다.'}`, en: `Top/bottom lightness gap ΔL ${dL.toFixed(0)} — ${dL > 45 ? 'crisp, high contrast.' : 'balanced contrast.'}` });
+    checks.push({ id: 'contrast', level: 'good', ko: `상·하의 밝기 차이 ${dL.toFixed(0)} — ${dL > 45 ? '선명한 대비로 또렷해 보입니다.' : '적당한 대비로 안정적입니다.'}`, en: `Top/bottom lightness gap ${dL.toFixed(0)} — ${dL > 45 ? 'crisp, high contrast.' : 'balanced contrast.'}` });
   }
 
   // 4) 웜·쿨 온도
@@ -450,8 +548,8 @@ export function analyze(slots: SlotsMap, season: SeasonKey = 'all'): Harmony {
   // 5) 퍼스널 컬러 — 얼굴 가까운 아이템(모자·아우터·상의)
   if (season !== 'all') {
     const s = SEASONS[season];
-    const near = (['hat', 'outer', 'top'] as SlotKey[]).filter((k) => slots[k].active);
-    const fit = near.filter((k) => s.colors.some((c) => colorDistance(c.hex, slots[k].color) < 70) || (colorKind(slots[k].color) === 'neutral' && (season === 'winter' || season === 'summer')));
+    const near = FACE.filter((k) => slots[k].active);
+    const fit = near.filter((k) => fitsSeason(slots[k].color, season));
     const miss = near.length - fit.length;
     checks.push(miss === 0
       ? { id: 'season', level: 'good', ko: `얼굴 가까운 아이템이 ${s.ko} 팔레트와 잘 맞습니다.`, en: `Items near the face match the ${s.en} palette.` }
