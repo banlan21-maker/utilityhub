@@ -13,6 +13,7 @@ export interface ChangeEntry {
 }
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-30', type: 'update', href: '/utilities/lifestyle/gym-plate-calc', ko: '1RM·바벨 원판 계산기 — kg·lb 전환, 계산식 4개 비교, 강도(%)·반복 횟수별 훈련 무게표, 바 무게 직접 입력, 가진 원판만으로 맞추기', en: '1RM & Plate Calculator — lb and kg, four formulas, % of 1RM and rep charts, custom bars, and loading with only the plates you own' },
   { date: '2026-12-30', type: 'update', href: '/utilities/utility/cut-list-optimizer', ko: '형강 절단 배치 계산기 — 보유 잔재 먼저 쓰기, 긴 부재 이어붙이기, 사선 절단 맞대기 배치와 표시 위치 추가', en: 'Steel Cut List Optimizer — use remnants first, splice long parts, and nest miter cuts with marking positions' },
   { date: '2026-12-30', type: 'new', href: '/utilities/utility/cut-list-optimizer', ko: '형강 절단 배치 계산기 — H빔·앵글·각관·환봉 필요 본수, 본별 절단 배치 그림, 원자재·부재 중량, PDF 절단 지시서와 엑셀', en: 'Steel Cut List Optimizer — bars to buy, a cut plan for each bar, weights and yield, with PDF and Excel export' },
   { date: '2026-12-30', type: 'fix', href: '/utilities/utility/conduit-bend-calc', ko: '전선관 벤딩 계산기 — 11/16, 15/16처럼 분자가 두 자리인 인치 분수를 1 1/16로 잘못 읽던 오류 수정', en: 'Conduit Bending Calculator — fractions such as 11/16 and 15/16 were read as 1 1/16 and 1 5/16; now read correctly' },

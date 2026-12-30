@@ -800,7 +800,7 @@
     },
     "gym-plate-calc": {
       "title": "1RM & 바벨 원판 계산기",
-      "desc": "최대 중량 측정과 원판 세팅을 한 번에! Epley 공식으로 정확하게 계산하세요."
+      "desc": "1RM과 강도별 훈련 무게를 계산하고, 가진 원판으로 바벨을 맞추는 조합을 보여 줍니다."
     },
     "color-coordinator": {
       "title": "OOTD 컬러 코디네이터",
@@ -2480,33 +2480,6 @@
     "shortcut_hint": "💡 단축키: A=위치, L=소리, ESC=정지",
     "ad_text": "AD",
     "empty_stats": "아직 완료한 세션이 없습니다. 첫 세션을 시작해보세요!"
-  },
-  "GymPlate": {
-    "title": "1RM & 바벨 원판 계산기",
-    "subtitle": "최대 중량 측정과 원판 세팅을 한 번에!",
-    "save_button": "📥 인스타 스토리용 이미지 저장",
-    "section_1rm": "💪 1RM 계산기 (Epley 공식)",
-    "section_plate": "🏋️ 바벨 원판 계산기",
-    "weight_label": "중량 (kg)",
-    "reps_label": "반복 횟수 (1~15회 권장)",
-    "calc_1rm_btn": "1RM 계산하기",
-    "result_1rm": "예상 1RM",
-    "barbell_label": "바벨 무게",
-    "target_label": "목표 총 중량 (kg)",
-    "calc_plate_btn": "원판 계산하기",
-    "plates_per_side": "한쪽 면에 끼울 원판",
-    "plate_list_title": "원판 목록 (한쪽)",
-    "error_invalid": "올바른 값을 입력해주세요 (1~999)",
-    "error_reps_range": "반복 횟수는 1~15회 사이로 입력하세요",
-    "error_target_too_low": "목표 무게는 바벨 무게({n}kg) 이상이어야 합니다",
-    "warning_diff_over": "⚠️ 정확히 맞춤 (실제 {actual}kg = 입력 {target}kg)",
-    "warning_diff_under": "⚠️ 가장 가까운 조합: 실제 {actual}kg (입력값과 {diff}kg 차이)",
-    "info_empty_bar": "빈 바벨만 사용 (원판 없음)",
-    "tip_1rm_high_reps": "💡 12회 이상 반복은 Epley 공식 정확도가 떨어집니다. 6~10회 구간이 가장 정확합니다.",
-    "tip_1rm_one_rep": "💡 1회 반복은 실제 1RM과 동일합니다.",
-    "ad_text": "AD",
-    "image_failed": "이미지 저장 실패",
-    "watermark": "theutilhub.com"
   },
   "GpaCalc": {
     "title": "학점 변환기 (GPA Converter)",
