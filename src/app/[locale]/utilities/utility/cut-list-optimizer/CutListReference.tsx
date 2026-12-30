@@ -1,6 +1,7 @@
 // 형강 절단 배치 계산기 본문 — 계산 방법과 기준표 (서버에서 그려 raw HTML 에 들어간다).
 // 'use client' 없음. 예시와 중량표는 화면과 같은 계산(barNesting · metalWeight)으로 만든다.
 import { bestOrderLengths, nestBars, type CutPart, type NestResult } from '@/lib/barNesting';
+import { planBars, type PlusPart } from '@/lib/planBars';
 import { PRESETS, sectionArea, type ShapeId } from '@/lib/metalWeight';
 import r from '@/app/components/ToolReference.module.css';
 
@@ -17,6 +18,22 @@ const KO_EX = [[6000], [8000], [10000], [12000], [8000, 10000, 12000]].map((s) =
 const KO_ORDER = bestOrderLengths(KO_PARTS, { minMm: 6000, maxMm: 12000, stepMm: 100 }, KO_SET)[0];
 const EN_PARTS = parts([[12.5 * FT, 8], [(7 * 12 + 3.5) * 64, 14], [(4 * 12 + 8) * 64, 20]]);
 const EN_EX = [[20], [40], [60], [20, 40]].map((s) => ({ name: s.map((v) => `${v}′`).join(' + '), res: nestBars(EN_PARTS, s.map((v) => v * FT), { kerfMm: 8, trimMm: 0, minRemnantMm: 2 * FT, timeLimitMs: 2000 }) }));
+
+// 추가 조건 예시: 보유 토막 · 사선 맞대기 (모두 최적이 증명되는 크기라 바로 끝난다)
+const square = (list: CutPart[]): PlusPart[] => list.map((p) => ({ ...p, tl: 0, tr: 0, turns: [] }));
+const KO_OWNED = [{ id: 'a', lengthMm: 4400, qty: 2 }, { id: 'b', lengthMm: 3600, qty: 2 }, { id: 'c', lengthMm: 2200, qty: 3 }];
+const KO_OWN = planBars({ parts: square(KO_PARTS), heightMm: 0, owned: KO_OWNED, splice: null, settings: KO_SET }, [10000]);
+const EN_OWNED = [{ id: 'a', lengthMm: 13 * FT, qty: 2 }, { id: 'b', lengthMm: 7.5 * FT, qty: 3 }];
+const EN_OWN = planBars({ parts: square(EN_PARTS), heightMm: 0, owned: EN_OWNED, splice: null, settings: { kerfMm: 8, trimMm: 0, minRemnantMm: 2 * FT, timeLimitMs: 2000 } }, [40 * FT]);
+/** 양끝이 서로 반대로 기운 같은 부재만 있을 때 한 본에서 나오는 개수 */
+const miterPerBar = (stock: number, len: number, depth: number, deg: number, kerf: number) => {
+  const t = Math.tan((deg * Math.PI) / 180);
+  const res = planBars({ parts: [{ id: 'm', lengthMm: len, qty: 9, tl: t, tr: -t, turns: ['R', 'X', 'T'] }], heightMm: depth, owned: [], splice: null, settings: { kerfMm: kerf, trimMm: 0, minRemnantMm: 0, timeLimitMs: 2000 } }, [stock]);
+  return Math.max(...res.patterns.map((p) => p.cuts[0].count));
+};
+const ANGLES = [15, 22.5, 30, 45, 60];
+const KO_MITER = ANGLES.map((deg) => ({ deg, diff: 200 * Math.tan((deg * Math.PI) / 180), n: miterPerBar(6000, 1000, 200, deg, 3) }));
+const EN_MITER = ANGLES.map((deg) => ({ deg, diff: 8 * Math.tan((deg * Math.PI) / 180), n: miterPerBar(20 * FT, 3.5 * FT, 8 * 64, deg, 8) }));
 
 /** 한 본에서 나오는 개수: 마지막 조각 뒤에는 톱질이 없어도 된다 */
 const perBar = (stock: number, len: number, kerf: number) => Math.floor((stock + kerf) / (len + kerf) + 1e-9);
@@ -87,7 +104,29 @@ function Ko() {
       </div>
       <p>총길이가 가장 짧다고 항상 가장 싼 것은 아닙니다. 주문 제작은 납기와 최소 수량이 붙고, 긴 자재는 운반비가 오를 수 있으니 수율과 함께 견적을 비교하세요.</p>
 
-      <h3>3. 기성(정척) 길이와 톱날 두께 참고값</h3>
+      <h3>3. 남은 토막, 사선, 이어붙이기를 넣으면</h3>
+      <p>
+        <strong>보유 토막</strong>: 위와 같은 부재를 10m 자재로 자를 때, 창고에 {KO_OWNED.map((o) => `${o.lengthMm.toLocaleString('en-US')}mm ${o.qty}개`).join(', ')}가 있으면 새로 살 자재가 {KO_EX[2].res.bars}본에서 {KO_OWN.bars}본으로 줄어듭니다.
+        토막은 {KO_OWNED.reduce((n, o) => n + o.qty, 0)}개 중 {KO_OWN.ownedBars}개를 씁니다. 새로 사는 양이 줄지 않으면 토막을 쓰지 않고 남겨 둡니다.
+      </p>
+      <p>
+        <strong>사선 절단</strong>: 긴 쪽과 짧은 쪽 모서리의 차이는 <code>사선 방향 단면 치수 × tan(각도)</code>입니다. 양끝이 서로 반대로 기운 부재는 하나씩 뒤집어 맞대면 이 차이만큼을 옆 부재가 채워, 긴 쪽 길이로 직각 배치할 때보다 더 들어갈 수 있습니다.
+      </p>
+      <div className={r.table_wrap}>
+        <table className={r.table}>
+          <caption>높이 200mm H빔, 긴 쪽 1,000mm 부재를 6m 1본에서 자를 때(톱날 3mm). 직각으로 배치하면 {perBar(6000, 1000, 3)}개입니다.</caption>
+          <thead><tr><th>양끝 각도 (직각 = 0°)</th><th>직각 = 90° 눈금이면</th><th>한쪽 끝의 긴 쪽·짧은 쪽 차이</th><th>뒤집어 맞댈 때 1본당</th></tr></thead>
+          <tbody>{KO_MITER.map((m) => <tr key={m.deg}><td>{m.deg}°</td><td>{90 - m.deg}°</td><td>{m.diff.toFixed(1)}mm</td><td className={m.n > perBar(6000, 1000, 3) ? r.good : undefined}>{m.n}개</td></tr>)}</tbody>
+        </table>
+      </div>
+      <p>
+        톱 눈금은 두 가지입니다. Bomar처럼 직각을 0°로 적는 제조사도 있고 HYDMECH S-20A처럼 90°에서 시작하는 기종도 있어, 45°를 뺀 각도는 바꿔 읽으면 다르게 잘립니다. 절단 지시서를 넘길 때 어느 기준인지 함께 적으세요.
+      </p>
+      <p>
+        <strong>이어붙이기</strong>: 자재를 아끼려고 임의로 이으면 안 됩니다. 미국강구조협회(AISC)는 제작자가 정하는 이음도 구조 책임기술자의 승인이 있을 때 허용된다고 안내합니다. 국내 공사도 시방서와 승인된 시공상세도에서 이음 허용 여부와 위치를 먼저 확인하세요.
+      </p>
+
+      <h3>4. 기성(정척) 길이와 톱날 두께 참고값</h3>
       <div className={r.table_wrap}>
         <table className={r.table}>
           <caption>길이는 국내 철강 유통사 한 곳(스틸아울렛)의 가격표·안내와 세아제강 카탈로그를 2026년 12월에 확인한 것입니다. 거래처마다 다르므로 주문 전에 확인하세요.</caption>
@@ -105,11 +144,11 @@ function Ko() {
         <li><strong>톱날 두께</strong>: 금속용 콜드쏘 날은 제조사 자료에 절단 폭 약 2.5mm로 나옵니다(Makita A-90532). 14인치 고속절단기 숫돌은 두께가 약 2.4~2.8mm이고 흔들림 때문에 실제로는 더 넓게 잘릴 수 있습니다. 기본값은 3mm로 두었습니다.</li>
       </ul>
 
-      <h3>4. H빔(H형강) 중량표</h3>
+      <h3>5. H빔(H형강) 중량표</h3>
       <WeightTable shape="hbeam" bar={10} caption="KS D 3502 계열 치수, 필렛 포함, 비중 7.85로 계산한 이론 중량. 현대제철 카탈로그 등 제조사·유통사 표와 0.5% 안에서 맞습니다." />
-      <h3>5. 앵글(ㄱ형강) 중량표</h3>
+      <h3>6. 앵글(ㄱ형강) 중량표</h3>
       <WeightTable shape="angle" bar={6} caption="등변 ㄱ형강. 현대제철·한국특강 카탈로그 치수로 계산했습니다." />
-      <h3>6. 찬넬(ㄷ형강) 중량표</h3>
+      <h3>7. 찬넬(ㄷ형강) 중량표</h3>
       <WeightTable shape="channel" bar={6} caption="ㄷ형강. H × B × 웹 두께 × 플랜지 두께 순서입니다." />
     </section>
   );
@@ -154,7 +193,28 @@ function En() {
         </table>
       </div>
 
-      <h3>3. Common US stock lengths</h3>
+      <h3>3. Remnants, miters and splices</h3>
+      <p>
+        <strong>Remnants:</strong> suppose the rack holds {EN_OWNED.map((o) => `${o.qty} pieces at ${Math.floor(o.lengthMm / FT)}′${o.lengthMm % FT ? ` ${(o.lengthMm % FT) / 64}″` : ''}`).join(' and ')}. Cutting the same parts from 40 ft bars then takes {EN_OWN.bars} new bars instead of {EN_EX[1].res.bars}, using {EN_OWN.ownedBars} of the remnants.
+      </p>
+      <p>
+        <strong>Miters:</strong> the long and short edges at one end differ by <code>section depth × tan(angle)</code>. When both ends lean opposite ways, flipping every other part lets the slopes nest, which can fit more parts than square spacing at the long-point length.
+      </p>
+      <div className={r.table_wrap}>
+        <table className={r.table}>
+          <caption>8″ deep section, parts 3′ 6″ at the long point, one 20′ bar, 1/8″ kerf. Spaced as square cuts, the bar gives {perBar(20 * FT, 3.5 * FT, 8)}.</caption>
+          <thead><tr><th>Angle, both ends (square = 0°)</th><th>Scale reading if square = 90°</th><th>Long point minus short point, each end</th><th>Parts per bar when nested</th></tr></thead>
+          <tbody>{EN_MITER.map((m) => <tr key={m.deg}><td>{m.deg}°</td><td>{90 - m.deg}°</td><td>{m.diff.toFixed(3)}″</td><td className={m.n > perBar(20 * FT, 3.5 * FT, 8) ? r.good : undefined}>{m.n}</td></tr>)}</tbody>
+        </table>
+      </div>
+      <p>
+        Saw makers do not agree on the scale. Bomar counts from 0° for a square cut, while the HYDMECH S-20A is specified from 90° down to 30°. Only 45° reads the same on both, so write the convention on the cut list.
+      </p>
+      <p>
+        <strong>Splices:</strong> AISC says fabricator-initiated splices are acceptable when the structural engineer of record approves them. Treat the joint positions in this plan as a proposal, not as permission to weld.
+      </p>
+
+      <h3>4. Common US stock lengths</h3>
       <div className={r.table_wrap}>
         <table className={r.table}>
           <caption>From the published stock lists of Frederick Steel and A&amp;M Supply, checked December 2026. Availability varies by supplier and size.</caption>
@@ -171,14 +231,14 @@ function En() {
         </table>
       </div>
 
-      <h3>4. Kerf by saw type</h3>
+      <h3>5. Kerf by saw type</h3>
       <ul>
         <li><strong>Metal-cutting cold saw:</strong> about 0.098″ (2.5 mm). Makita lists that kerf for its 12″ carbide blade, A-90532.</li>
         <li><strong>14″ abrasive chop saw:</strong> wheels are 3/32″ to 7/64″ thick. The cut can be wider than the wheel, which is why the tool starts at 1/8″.</li>
         <li><strong>Band saw:</strong> blades run from 0.035″ to 0.063″ thick in the Starrett catalog. The tooth set makes the kerf wider than the blade, so measure a test cut.</li>
       </ul>
 
-      <h3>5. How weights are worked out</h3>
+      <h3>6. How weights are worked out</h3>
       <p>
         For W, S, HP, C and MC shapes, the last number in the name is the weight per foot, so a W8x31 weighs 31 lb/ft and a 40 ft length weighs 1,240 lb. Everything else is weighed from its dimensions at 0.2836 lb per cubic inch for carbon steel.
         Angles typed by size alone leave out the root fillet, so they can come out slightly lighter than the AISC table. To match the table exactly, choose “By name” and type the listed weight.

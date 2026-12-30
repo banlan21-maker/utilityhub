@@ -13,6 +13,7 @@ export interface ChangeEntry {
 }
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-30', type: 'update', href: '/utilities/utility/cut-list-optimizer', ko: '형강 절단 배치 계산기 — 보유 잔재 먼저 쓰기, 긴 부재 이어붙이기, 사선 절단 맞대기 배치와 표시 위치 추가', en: 'Steel Cut List Optimizer — use remnants first, splice long parts, and nest miter cuts with marking positions' },
   { date: '2026-12-30', type: 'new', href: '/utilities/utility/cut-list-optimizer', ko: '형강 절단 배치 계산기 — H빔·앵글·각관·환봉 필요 본수, 본별 절단 배치 그림, 원자재·부재 중량, PDF 절단 지시서와 엑셀', en: 'Steel Cut List Optimizer — bars to buy, a cut plan for each bar, weights and yield, with PDF and Excel export' },
   { date: '2026-12-30', type: 'fix', href: '/utilities/utility/conduit-bend-calc', ko: '전선관 벤딩 계산기 — 11/16, 15/16처럼 분자가 두 자리인 인치 분수를 1 1/16로 잘못 읽던 오류 수정', en: 'Conduit Bending Calculator — fractions such as 11/16 and 15/16 were read as 1 1/16 and 1 5/16; now read correctly' },
   { date: '2026-12-27', type: 'fix', href: '/utilities/finance/alba-pay-calc', ko: '알바 급여·주휴수당 계산기 — 전에 쓰던 사람도 해가 바뀌면 새해 최저시급으로 자동으로 넘어가게 수정', en: 'Part-Time Pay Calculator — returning users now move to the new year’s minimum wage automatically' },

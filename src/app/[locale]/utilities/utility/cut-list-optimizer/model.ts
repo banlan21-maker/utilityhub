@@ -2,7 +2,8 @@
 //
 // 길이 단위: 계산에는 '기본 단위' 정수를 쓴다. 미터법 = mm, 인치법 = 1/64 인치.
 // (인치를 mm 로 바꿔 계산하면 반올림 때문에 딱 맞는 배치가 안 들어가는 일이 생긴다)
-import type { NestResult, NestSettings, OrderCandidate, OrderRange, CutPart } from '@/lib/barNesting';
+import type { OrderRange } from '@/lib/barNesting';
+import { extent, pieceId, type PlanCandidate, type PlanInput, type PlanPattern, type PlanResult, type PlusPart } from '@/lib/planBars';
 import { PRESETS, isComplete, sectionArea, shapeDef, validate, type DimKey, type Dims, type ShapeId } from '@/lib/metalWeight';
 import { ftIn, inchFrac, parseInches } from '@/lib/inchFormat';
 
@@ -11,7 +12,9 @@ export type Units = 'metric' | 'imperial';
 export type BarShape = Exclude<ShapeId, 'plate' | 'checkered'> | 'custom';
 export const BAR_SHAPES: BarShape[] = ['hbeam', 'angle', 'channel', 'sqtube', 'pipe', 'round', 'flat', 'square', 'hex', 'tshape', 'custom'];
 
-export interface PartRow { id: string; mark: string; len: string; qty: string }
+/** a1·a2 = 왼쪽·오른쪽 끝 각도(직각 = 0°), dir = 두 사선이 서로 반대(/ \\)인지 나란한지(/ /) */
+export interface PartRow { id: string; mark: string; len: string; qty: string; a1?: string; a2?: string; dir?: 'opp' | 'par' }
+export interface OwnedRow { id: string; len: string; qty: string }
 export interface SectionState {
   id: string;
   shape: BarShape;
@@ -27,6 +30,16 @@ export interface SectionState {
   orderMax: string;
   orderStep: string;
   parts: PartRow[];
+  /** 보유 잔재 먼저 쓰기 (undefined = 끔) */
+  owned?: OwnedRow[];
+  /** 원자재보다 긴 부재 이어붙이기 */
+  splice?: boolean;
+  minPiece?: string;
+  gap?: string;
+  /** 사선 절단: 어느 치수 방향으로 기우는지. custom 은 치수를 직접 */
+  miter?: boolean;
+  face?: DimKey;
+  faceDim?: string;
   /** 필렛 칸을 규격표에서 자동으로 채웠는지 (직접 넣은 값은 건드리지 않는다) */
   autoR?: boolean;
   /** 다른 단위에서 고른 원자재 길이 — 단위를 되돌리면 되살린다 */
@@ -56,6 +69,9 @@ export const KG_TO_LB = 1 / 0.45359237;
 
 let seq = 0;
 export const newId = () => `${Date.now().toString(36)}${(seq++).toString(36)}`;
+export const newOwned = (): OwnedRow => ({ id: newId(), len: '', qty: '' });
+/** 이어붙일 조각의 최소 길이 기본값 */
+export const defaultMinPiece = (u: Units) => (u === 'metric' ? '1000' : "3'");
 export const newPart = (): PartRow => ({ id: newId(), mark: '', len: '', qty: '' });
 
 /** 기성 길이 버튼 (m / ft). 근거는 CutListReference 의 표 */
@@ -161,9 +177,12 @@ export function convertJob(j: JobState, to: Units): JobState {
         unitWt: Number.isFinite(w) ? trimNum(to === 'metric' ? w * LB_FT_TO_KG_M : w / LB_FT_TO_KG_M, 3) : x.unitWt,
         // 기성 길이는 나라마다 다르므로 그 단위에서 전에 고른 길이, 없으면 기본값으로
         customStock: splitLengths(x.customStock).map(len).join(', '),
-        ...(x.alt ?? { stocks: defaultStocks(to, x.shape), orderMin: base.orderMin, orderMax: base.orderMax, orderStep: base.orderStep }),
+        ...(x.alt ? { stocks: x.alt.stocks, orderMin: x.alt.orderMin, orderMax: x.alt.orderMax, orderStep: x.alt.orderStep } : { stocks: defaultStocks(to, x.shape), orderMin: base.orderMin, orderMax: base.orderMax, orderStep: base.orderStep }),
         alt: { stocks: x.stocks, orderMin: x.orderMin, orderMax: x.orderMax, orderStep: x.orderStep },
         parts: x.parts.map((p) => ({ ...p, len: len(p.len) })),
+        ...(x.owned && { owned: x.owned.map((o) => ({ ...o, len: len(o.len) })) }),
+        ...((x.splice || x.minPiece !== undefined) && { minPiece: len(x.minPiece || defaultMinPiece(from)) }), ...(x.gap !== undefined && { gap: len(x.gap) }),
+        ...(x.faceDim !== undefined && { faceDim: convertDimText(x.faceDim, from, to) }),
       };
     }),
   };
@@ -189,6 +208,39 @@ export function sectionLabel(x: SectionState, u: Units): string {
   const tag = MATERIALS.find((m) => m.id === x.material)?.tag;
   return SHAPE_PREFIX[x.shape] + def.fields.filter((k) => !def.optional.includes(k)).map(txt).join('×') + (tag ? ` ${tag}` : '');
 }
+// ── 사선 절단 ─────────────────────────────────────────
+export const MAX_ANGLE = 70;
+/** 사선이 기울 수 있는 단면 방향과, 그때 같은 자재에서 뒤집어 자를 수 있는 방법 (barNestingPlus 의 Turn).
+ *  approx = 그 방향으로 단면이 대칭이 아니어서 평균 길이로 낸 중량이 근삿값인 경우 */
+export function miterFaces(x: SectionState): { key: DimKey; turns: PlusPart['turns']; approx?: boolean }[] {
+  const all: PlusPart['turns'] = ['R', 'X', 'T'];
+  switch (x.shape) {
+    case 'hbeam': case 'sqtube': case 'square': return [{ key: 'H', turns: all }, { key: 'W', turns: all }];
+    case 'flat': return [{ key: 'W', turns: all }, { key: 't', turns: all }];
+    case 'pipe': case 'round': return [{ key: 'D', turns: all }];
+    case 'hex': return [{ key: 'S', turns: all }];
+    case 'channel': return [{ key: 'H', turns: ['R'] }, { key: 'W', turns: ['T'], approx: true }];
+    case 'tshape': return [{ key: 'H', turns: ['T'], approx: true }, { key: 'W', turns: ['R'] }];
+    case 'angle': return [{ key: 'W', turns: [], approx: true }, { key: 'H', turns: [], approx: true }];
+    // 이름으로 넣은 규격: W·S·M·HP 는 웹 방향으로 H빔과 같고, 나머지는 뒤집을 수 있는지 모르므로 뒤집지 않는다
+    default: return [{ key: 'H', turns: /^(W|S|M|HP)\d/i.test(x.name.trim()) ? all : /^(C|MC)\d/i.test(x.name.trim()) ? ['R'] : [] }];
+  }
+}
+/** 고른 방향의 치수 (mm). 모르면 NaN */
+function miterDepth(x: SectionState, u: Units): { mm: number; turns: PlusPart['turns'] } {
+  const faces = miterFaces(x), f = faces.find((q) => q.key === x.face) ?? faces[0];
+  return { mm: x.shape === 'custom' ? parseDim(x.faceDim ?? '', u) : dimsOf(x, u)[f.key] ?? NaN, turns: f.turns };
+}
+const mmToUnit = (mm: number, u: Units) => (u === 'metric' ? mm : (mm / MM_PER_IN) * IN_UNIT);
+/** 각도 글자 → 도. 비면 0, 못 읽으면 NaN */
+export const parseAngle = (raw?: string): number => {
+  const t = (raw ?? '').trim(), n = !t ? 0 : /^(\d+\.?\d*|\.\d+)\s*[°˚]?$/.test(t) ? parseFloat(t) : NaN;
+  return n >= 0 && n <= MAX_ANGLE ? n : NaN;
+};
+/** '45°/30° 나란히' — 직각뿐이면 '' */
+export const angleText = (p: { a1: number; a2: number; dir: 'opp' | 'par' }, isKo: boolean): string =>
+  (!p.a1 && !p.a2 ? '' : `${p.a1}°/${p.a2}°${p.a1 && p.a2 ? (p.dir === 'par' ? (isKo ? ' 나란히' : ' parallel') : (isKo ? ' 반대' : ' opposite')) : ''}`);
+
 /** 단위중량 kg/m — 모르면 null (길이 계산은 그대로 된다) */
 export function unitMass(x: SectionState, u: Units): number | null {
   if (x.shape === 'custom') {
@@ -253,9 +305,17 @@ export const presetText = (d: Dims, u: Units): Partial<Record<DimKey, string>> =
   Object.fromEntries(Object.entries(d).filter(([, v]) => v != null).map(([k, v]) => [k, u === 'metric' ? String(v) : trimNum(v! / MM_PER_IN, 4)]));
 
 // ── 엑셀 붙여넣기 ─────────────────────────────────────
-export interface PasteRow { spec: string; len: string; qty: string; mark: string }
-/** '규격 · 길이 · 수량 · 부재번호' 또는 '길이 · 수량 · 부재번호'. 못 읽은 줄은 bad 로 돌려준다 */
-export function parsePaste(text: string, u: Units): { rows: PasteRow[]; bad: string[] } {
+export interface PasteRow { spec: string; len: string; qty: string; mark: string; a1?: string; a2?: string }
+/** 제목 줄 → 칸 위치. 길이와 수량 제목이 둘 다 있을 때만 쓴다 */
+function readHeader(c: string[]): Record<'spec' | 'len' | 'qty' | 'mark' | 'a1' | 'a2', number> | null {
+  const at = (re: RegExp, from = 0) => c.findIndex((t, i) => i >= from && re.test(t));
+  const len = at(/길이|length|^len/i), qty = at(/수량|개수|qty|quantity|^ea$|^pcs$/i), a1 = at(/각도|좌|왼|angle|left|miter/i);
+  if (len < 0 || qty < 0) return null;
+  return { spec: at(/규격|section|spec|size|profile|shape/i), len, qty, mark: at(/번호|부호|품번|부재명|^부재$|mark|^no\.?$/i), a1, a2: a1 < 0 ? -1 : at(/각도|우|오른|angle|right|miter/i, a1 + 1) };
+}
+/** '규격 · 길이 · 수량 · 부재번호' 또는 '길이 · 수량 · 부재번호'. 못 읽은 줄은 bad 로 돌려준다.
+ *  뒤에 붙은 숫자 칸은 중량일 수 있으므로, 제목에 각도가 있거나 ° 표시가 있거나 사선 절단을 켰을 때(miterOn)만 각도로 읽는다 */
+export function parsePaste(text: string, u: Units, miterOn = false): { rows: PasteRow[]; bad: string[] } {
   const rows: PasteRow[] = [], bad: string[] = [];
   // 엑셀은 " 가 든 칸을 "12' 6""" 처럼 감싸서 복사한다
   const cell = (t: string) => { const v = t.trim(); return /^".*"$/.test(v) && v.includes('""') ? v.slice(1, -1).replace(/""/g, '"') : v; };
@@ -263,19 +323,36 @@ export function parsePaste(text: string, u: Units): { rows: PasteRow[]; bad: str
   const okLen = (t?: string) => t !== undefined && parseLen(t, u) > 0 && parseLen(t, u) <= MAX_LEN[u];
   const okQty = (t?: string) => t !== undefined && parseQty(qtyText(t)) > 0 && parseQty(qtyText(t)) <= MAX_QTY;
   let specFirst = false; // 제목 줄이 '규격'으로 시작하면 첫 칸은 숫자여도 규격
+  let head: ReturnType<typeof readHeader> = null, titled = false;
   for (const line of text.split(/\r?\n/)) {
     if (!line.trim()) continue;
     const tab = line.includes('\t');
     // 빈칸으로 나눈 줄은 '200 x 100' 을 먼저 붙인다 (부재번호 X1 은 건드리지 않는다)
     const tidy = tab ? line : line.trim().replace(/(?<=[\d."'])(?:\s+[xX×*✕]\s+|[xX×*✕])(?=[\d.])/g, 'x');
     let c = (tab ? tidy.split('\t') : u === 'imperial' ? tidy.split(/\s{2,}|\s*;\s*/) : tidy.split(/\s+/)).map(cell);
+    const push = (spec: string, len: string, qty: string, mark: string, a1 = '', a2 = '') => {
+      if ([a1, a2].some((t) => Number.isNaN(parseAngle(t)))) bad.push(line.trim());
+      else rows.push({ spec, len, qty: qtyText(qty), mark, ...((a1 || a2) && { a1, a2 }) });
+    };
+    // 제목이 있는 표(탭으로 나뉜 것)는 제목 위치대로 읽는다
+    if (tab && head) {
+      const get = (i: number) => (i < 0 ? '' : c[i] ?? '');
+      if (okLen(get(head.len)) && okQty(get(head.qty))) push(get(head.spec), get(head.len), get(head.qty), get(head.mark), get(head.a1), get(head.a2));
+      else bad.push(line.trim());
+      continue;
+    }
     // 'H 300x150x6.5x9 2190 18' 처럼 규격 안에 빈칸이 있는 줄
     if (!tab && !okLen(c[1]) && okLen(c[2]) && okQty(c[3])) c = [`${c[0]} ${c[1]}`, ...c.slice(2)];
     const withSpec = okLen(c[1]) && okQty(c[2]);
     // 앞이 길이·수량이면 규격 없는 줄. 숫자만 네 칸이면 규격부터 적은 줄로 본다
-    if (withSpec && (specFirst || !okLen(c[0]) || c.filter(Boolean).length > 3)) rows.push({ spec: c[0], len: c[1], qty: qtyText(c[2]), mark: c[3] ?? '' });
-    else if (!specFirst && okLen(c[0]) && okQty(c[1])) rows.push({ spec: '', len: c[0], qty: qtyText(c[1]), mark: c[2] ?? '' });
-    else if (!rows.length && !bad.length && !/\d/.test(line)) specFirst = /규격|section|spec|size|profile|shape/i.test(c[0]); // 제목 줄
+    const isSpec = withSpec && (specFirst || !okLen(c[0]) || c.filter(Boolean).length > 3), n = isSpec ? 1 : 0;
+    if (isSpec || (!specFirst && okLen(c[0]) && okQty(c[1]))) {
+      const extra = c.slice(n + 3, n + 5), deg = extra.some((t) => /\d\s*[°˚]/.test(t));
+      const angles = deg || (miterOn && !titled && extra.some((t) => /^[\d.]+$/.test(t)));
+      // 사선을 켰는데 숫자 다섯 칸이면 부재번호가 빠졌는지 알 수 없다 — 짐작하지 않고 돌려준다
+      if (angles && c.length === 5 && /^[\d.]+[°˚]?$/.test(c[3]) && c[4] && isSpec) bad.push(line.trim());
+      else push(isSpec ? c[0] : '', c[n], c[n + 1], c[n + 2] ?? '', ...(angles ? extra : []));
+    } else if (!rows.length && !bad.length && !titled && !/\d/.test(line)) { titled = true; head = tab ? readHeader(c) : null; specFirst = /규격|section|spec|size|profile|shape/i.test(c[0]); } // 제목 줄
     else bad.push(line.trim());
   }
   return { rows, bad };
@@ -300,20 +377,26 @@ export function applyPaste(j: JobState, rows: PasteRow[]): JobState {
       }
     }
     current = target;
-    target.parts.push({ id: newId(), mark: r.mark.slice(0, 20), len: r.len, qty: r.qty });
+    target.parts.push({ id: newId(), mark: r.mark.slice(0, 20), len: r.len, qty: r.qty, ...((r.a1 || r.a2) && { a1: r.a1, a2: r.a2 }) });
+    // 꺼 두었던 사선을 붙여넣기로 켤 때, 전에 남아 있던 각도가 되살아나지 않게 한다
+    if ((r.a1 || r.a2) && !target.miter) { target.miter = true; target.parts = target.parts.map((p, i, l) => (i < l.length - 1 ? { ...p, a1: undefined, a2: undefined, dir: undefined } : p)); }
   }
   return { ...j, sections: sections.map((x) => (x.parts.length ? x : { ...x, parts: [newPart()] })) };
 }
 
 // ── 계산 요청 ─────────────────────────────────────────
-export type NestJob = { key: string; parts: CutPart[]; settings: NestSettings } & ({ mode: 'std'; stocks: number[] } | { mode: 'order'; range: OrderRange });
-export type JobOutput = { key: string; candidates: OrderCandidate[]; result: NestResult | null };
+export type NestJob = { key: string; input: PlanInput } & ({ mode: 'std'; stocks: number[] } | { mode: 'order'; range: OrderRange });
+export type JobOutput = { key: string; candidates: PlanCandidate[]; result: PlanResult | null };
 
-export type Issue = 'spec' | 'geometry' | 'stock' | 'range' | 'rows' | 'settings';
-export interface PreparedPart { id: string; mark: string; len: number; qty: number }
+export type Issue = 'spec' | 'geometry' | 'stock' | 'range' | 'rows' | 'settings' | 'owned' | 'splice' | 'miter';
+export interface PreparedPart { id: string; mark: string; len: number; qty: number; a1: number; a2: number; dir: 'opp' | 'par';
+  /** 중량 계산에 쓰는 평균 길이 (사선이면 긴 쪽보다 짧다) */
+  mean: number }
 export interface Prepared { units: Units; section: SectionState; label: string; kgm: number | null; parts: PreparedPart[]; issues: Issue[]; job: NestJob | null;
   /** 가장 긴 원자재(끝단 정리 전)보다 부재가 길면 그 원자재 길이 */
   tooLongFor: number | null;
+  /** 사선 방향 단면 치수 (기본 단위) */
+  depth: number;
   /** 읽지 못해 계산에서 뺀 줄 */
   skipped: string[] }
 
@@ -345,82 +428,152 @@ export function prepare(j: JobState): Prepared[] {
   return j.sections.map((x) => {
     const issues: Issue[] = [];
     const parts: PreparedPart[] = [];
-    const skipped: string[] = [];
+    const skipped: string[] = [], plus: PlusPart[] = [];
+    const face = x.miter ? miterDepth(x, u) : { mm: 0, turns: [] };
+    const depth = x.miter && face.mm > 0 ? mmToUnit(face.mm, u) : 0;
     for (const p of x.parts) {
       if (!p.len.trim() && !p.qty.trim()) continue;
       const len = parseLen(p.len, u), qty = parseQty(p.qty);
-      if (!(len > 0 && len <= MAX_LEN[u]) || !(qty > 0 && qty <= MAX_QTY)) { skipped.push(`${p.mark.trim() || auto.get(p.id)}: ${p.len.trim() || '?'} × ${p.qty.trim() || '?'}`); continue; }
-      parts.push({ id: p.id, mark: p.mark.trim() || auto.get(p.id)!, len, qty });
+      if (!(len > 0 && len <= MAX_LEN[u]) || !(qty > 0 && qty <= MAX_QTY)) { skipped.push(`${p.mark.trim() || auto.get(p.id)}: ${p.len.trim() || '?'} × ${p.qty.trim() || '?'}`); if (!issues.includes('rows')) issues.push('rows'); continue; }
+      const mark = p.mark.trim() || auto.get(p.id)!, a1 = x.miter ? parseAngle(p.a1) : 0, a2 = x.miter ? parseAngle(p.a2) : 0, dir = p.dir ?? 'opp';
+      const bad = Number.isNaN(a1) || Number.isNaN(a2) || ((a1 > 0 || a2 > 0) && !depth); // 못 읽은 각도나 모르는 단면 치수를 직각으로 치지 않는다
+      const tl = Math.tan((a1 * Math.PI) / 180), tr = (dir === 'par' ? 1 : -1) * Math.tan((a2 * Math.PI) / 180) || 0;
+      const lean = Math.abs(tr - tl) * depth; // 긴 쪽과 짧은 쪽 모서리의 차이
+      if (bad || lean >= len) { skipped.push(`${mark}: ${p.len.trim()} × ${p.qty.trim()} ∠${p.a1?.trim() || 0}/${p.a2?.trim() || 0}`); if (!issues.includes('miter')) issues.push('miter'); continue; }
+      parts.push({ id: p.id, mark, len, qty, a1, a2, dir, mean: len - lean / 2 });
+      plus.push({ id: p.id, lengthMm: len, qty, tl, tr, turns: face.turns });
     }
-    if (skipped.length) issues.push('rows');
     if (!settingsOk) issues.push('settings');
     const label = sectionLabel(x, u);
     if (!label) issues.push('spec');
     if (x.shape !== 'custom' && validate(x.shape, dimsOf(x, u))) issues.push('geometry');
 
     let job: NestJob | null = null;
-    const base = { key: x.id, parts: parts.map((p) => ({ id: p.id, lengthMm: p.len, qty: p.qty })), settings: { kerfMm: kerf, trimMm: trim, minRemnantMm: minRemnant, timeLimitMs } };
+    const owned: PlanInput['owned'] = [];
+    for (const o of x.owned ?? []) {
+      if (!o.len.trim() && !o.qty.trim()) continue;
+      const lengthMm = parseLen(o.len, u), qty = parseQty(o.qty || '1');
+      if (lengthMm > 0 && lengthMm <= MAX_LEN[u] && qty > 0 && qty <= MAX_QTY) owned.push({ id: o.id, lengthMm, qty });
+      else if (!issues.includes('owned')) issues.push('owned');
+    }
+    const minPieceMm = parseLen(x.minPiece || defaultMinPiece(u), u), gapMm = parseLen(x.gap || '0', u);
+    const spliceOk = !x.splice || (minPieceMm > 0 && minPieceMm <= MAX_LEN[u] && gapMm >= 0 && gapMm < minPieceMm);
+    if (!spliceOk) issues.push('splice');
+    const base = { key: x.id, input: { parts: plus, heightMm: depth, owned, splice: x.splice && spliceOk ? { minPieceMm, gapMm } : null, settings: { kerfMm: kerf, trimMm: trim, minRemnantMm: minRemnant, timeLimitMs } } };
     if (x.stockMode === 'std') {
       const extra = customStocks(x, u);
       const stocks = [...new Set([...x.stocks.map((v) => stdToUnit(v, u)), ...extra])].sort((a, b) => b - a);
-      if (!stocks.length || extra.some((n) => !(n > 0 && n <= MAX_LEN[u]))) issues.push('stock');
+      if ((!stocks.length && !owned.length) || extra.some((n) => !(n > 0 && n <= MAX_LEN[u]))) issues.push('stock');
       else if (parts.length && settingsOk) job = { ...base, mode: 'std', stocks };
     } else {
       const minMm = parseLen(x.orderMin, u), maxMm = parseLen(x.orderMax, u), stepMm = parseLen(x.orderStep, u);
-      if (!(minMm > 0 && maxMm >= minMm && maxMm <= MAX_LEN[u] && stepMm > 0)) issues.push('range');
+      if (!(minMm > 0 && maxMm >= minMm && maxMm <= MAX_LEN[u] && stepMm >= 1)) issues.push('range');
       else if (parts.length && settingsOk) job = { ...base, mode: 'order', range: { minMm, maxMm, stepMm } };
     }
-    const maxStock = !job ? 0 : job.mode === 'std' ? job.stocks[0] : job.range.maxMm;
-    const tooLongFor = job && parts.some((p) => p.len > maxStock - trim + 1e-6) ? maxStock : null;
-    return { units: u, section: x, label, kgm: unitMass(x, u), parts, issues, job, tooLongFor, skipped };
+    const maxStock = !job ? 0 : Math.max(job.mode === 'std' ? job.stocks[0] ?? 0 : job.range.maxMm, ...(job.input.splice ? [] : owned.map((o) => o.lengthMm)));
+    const tooLongFor = job && !job.input.splice && plus.some((p) => extent(p, depth) > maxStock - trim + 1e-6) ? maxStock : null;
+    return { units: u, section: x, label, kgm: unitMass(x, u), parts, issues, job, tooLongFor, depth, skipped };
   });
 }
 
 // ── 결과 합계 ─────────────────────────────────────────
-export interface SectionResult { prep: Prepared; result: NestResult; candidates: OrderCandidate[]; picked: number }
-export interface Weights { stock: number | null; parts: number | null; reusable: number | null; scrap: number | null; loss: number | null }
-export function weightsOf(r: NestResult, kgm: number | null, u: Units): Weights {
+export interface SectionResult { prep: Prepared; result: PlanResult; candidates: PlanCandidate[]; picked: number }
+/** stock = 새로 살 자재, owned = 쓴 보유 토막. 둘의 합 = 부재 + 잔재 + 고철 + 손실 */
+export interface Weights { owned: number | null; stock: number | null; parts: number | null; reusable: number | null; scrap: number | null; loss: number | null }
+export function weightsOf(r: PlanResult, kgm: number | null, u: Units): Weights {
   const w = (len: number) => (kgm === null ? null : toMeters(len, u) * kgm);
-  return { stock: w(r.stockTotalMm), parts: w(r.partsTotalMm), reusable: w(r.reusableMm), scrap: w(r.scrapMm), loss: w(r.kerfTotalMm + r.trimTotalMm) };
+  return { owned: w(r.ownedStockMm), stock: w(r.stockTotalMm), parts: w(r.partsTotalMm), reusable: w(r.reusableMm), scrap: w(r.scrapMm), loss: w(r.kerfTotalMm + r.trimTotalMm) };
 }
 export function totals(list: SectionResult[], u: Units) {
-  let bars = 0, stockLen = 0, partLen = 0, unknown = false;
-  const sum = { stock: 0, parts: 0, reusable: 0, scrap: 0, loss: 0 };
+  let bars = 0, ownedBars = 0, ownedLen = 0, stockLen = 0, partLen = 0, unknown = false;
+  const sum = { owned: 0, stock: 0, parts: 0, reusable: 0, scrap: 0, loss: 0 };
   for (const x of list) {
-    bars += x.result.bars; stockLen += x.result.stockTotalMm; partLen += x.result.partsTotalMm;
+    bars += x.result.bars; ownedBars += x.result.ownedBars; ownedLen += x.result.ownedStockMm; stockLen += x.result.stockTotalMm; partLen += x.result.partsTotalMm;
     const w = weightsOf(x.result, x.prep.kgm, u);
-    if (w.stock === null) { if (x.result.bars) unknown = true; continue; }
-    sum.stock += w.stock; sum.parts += w.parts!; sum.reusable += w.reusable!; sum.scrap += w.scrap!; sum.loss += w.loss!;
+    if (w.stock === null) { if (x.result.patterns.length) unknown = true; continue; }
+    sum.owned += w.owned!; sum.stock += w.stock; sum.parts += w.parts!; sum.reusable += w.reusable!; sum.scrap += w.scrap!; sum.loss += w.loss!;
   }
-  return { bars, stockLen, partLen, unknown, weights: sum, yield: unknown || !sum.stock ? (stockLen ? partLen / stockLen : 0) : sum.parts / sum.stock };
+  const usedLen = stockLen + ownedLen, usedWt = sum.stock + sum.owned;
+  return { bars, ownedBars, ownedLen, stockLen, partLen, unknown, hasWt: usedWt > 0, weights: sum, yield: unknown || !usedWt ? (usedLen ? partLen / usedLen : 0) : sum.parts / usedWt };
 }
 /** 규격 하나의 수율 */
-export const yieldOf = (r: NestResult) => (r.stockTotalMm ? r.partsTotalMm / r.stockTotalMm : 0);
+export const yieldOf = (r: PlanResult) => (r.stockTotalMm + r.ownedStockMm ? r.partsTotalMm / (r.stockTotalMm + r.ownedStockMm) : 0);
 
-/** 총길이를 더 줄일 수 없음이 확인됐는지 (너무 길어 뺀 부재는 따로 알리므로 여기서는 보지 않는다) */
-export const isProven = (r: NestResult) => r.stockTotalMm - r.lowerBoundMm < 0.005;
+/** proven = 총길이를 더 줄일 수 없음이 확인됨, best = 시간 안에 찾은 최선, partial = 못 넣은 부재가 있음 */
+export const planStatus = (r: PlanResult): 'proven' | 'best' | 'partial' => (r.unplaced.length ? 'partial' : r.stockTotalMm - r.lowerBoundMm < 0.005 ? 'proven' : 'best');
+export const statusText = (r: PlanResult, isKo: boolean) => ({ proven: ['최적 확인됨', 'Proven optimal'], best: ['시간 안에 찾은 최선', 'Best found in time'], partial: ['일부 부재만 배치됨', 'Some parts not placed'] })[planStatus(r)][isKo ? 0 : 1];
+
+/** 부재 하나의 평균 길이 — 이어붙이는 부재는 용접 틈을 뺀다 (배치 중량과 합이 같게) */
+export function partMean(prep: Prepared, r: PlanResult, p: PreparedPart): number {
+  const q = r.splices.find((v) => v.partId === p.id), gap = prep.job?.input.splice?.gapMm ?? 0;
+  return q ? p.mean - (gap * (q.lengths.length - 1) * q.qty) / p.qty : p.mean;
+}
 
 /** 부재표에 적을 번호 — 배치하지 못한 부재는 구분해 적는다 */
-export const partMark = (r: NestResult, p: PreparedPart, isKo: boolean) =>
-  r.unplaced.some((q) => q.partId === p.id) ? `${p.mark} (${isKo ? '배치 못 함' : 'not placed'})` : p.mark;
+export const partMark = (r: PlanResult, p: PreparedPart, isKo: boolean) =>
+  r.unplaced.some((q) => q.partId === p.id || q.partId.startsWith(`${p.id}~`)) ? `${p.mark} (${isKo ? '배치 못 함' : 'not placed'})` : p.mark;
+
+/** 부재 id → 번호. 이어붙이는 조각은 A1-1, A1-2 */
+export function markMap(prep: Prepared, r?: PlanResult): Map<string, string> {
+  const m = new Map(prep.parts.map((p) => [p.id, p.mark]));
+  // 직접 넣은 번호(A-1 등)와 겹치면 다른 구분 기호를 쓴다
+  const used = new Set(m.values());
+  for (const q of r?.splices ?? []) {
+    let names: string[] = [];
+    for (let k = 0; !names.length || names.some((v) => used.has(v)); k++) {
+      const sep = ['-', '/', '#'][k % 3].repeat(Math.floor(k / 3) + 1);
+      names = q.lengths.map((_, i) => `${m.get(q.partId)}${sep}${i + 1}`);
+    }
+    names.forEach((v, i) => { used.add(v); m.set(pieceId(q.partId, i), v); });
+  }
+  return m;
+}
+/** 이어붙이는 부재 설명: 'A1 = 10,000 + 3,500 mm (이음 1곳) × 2' */
+export function spliceLines(prep: Prepared, r: PlanResult, isKo: boolean): string[] {
+  const m = markMap(prep, r), gap = prep.job?.input.splice?.gapMm ?? 0, u = prep.units;
+  return r.splices.map((q) => {
+    const n = q.lengths.length - 1;
+    return `[${m.get(q.partId)}] = ${q.lengths.map((v, i) => `[${m.get(pieceId(q.partId, i))}] ${fmtLenU(v, u)}`).join(' + ')}${gap ? (isKo ? ` + 틈 ${fmtLenU(gap, u)} × ${n}` : ` + gap ${fmtLenU(gap, u)} × ${n}`) : ''} · ${isKo ? `이음 ${n}곳` : `${n} splice${n > 1 ? 's' : ''}`} × ${q.qty}`;
+  });
+}
+/** 사선이 있는 본의 표시 위치: 원자재 왼쪽 끝에서 잰 아래쪽·위쪽 모서리 (자르는 순서대로) */
+export function markLines(prep: Prepared, r: PlanResult, p: PlanPattern): { mark: string; low: [number, number]; high: [number, number] }[] {
+  const m = markMap(prep, r), h = prep.depth;
+  return (p.pieces ?? []).map((q) => ({ mark: m.get(q.partId) ?? '?', low: [q.x0, q.x1], high: [q.x0 + q.tl * h, q.x1 + q.tr * h] }));
+}
+
+/** 한 본에서 자르는 순서대로 묶은 목록 (사선 본은 놓인 자리 순서, 이어진 같은 부재끼리만 묶는다) */
+export function cutOrder(p: PlanPattern): PlanPattern['cuts'] {
+  if (!p.pieces) return p.cuts;
+  const out: PlanPattern['cuts'] = [];
+  for (const q of p.pieces) {
+    const last = out[out.length - 1];
+    if (last?.partId === q.partId) last.count++; else out.push({ partId: q.partId, lengthMm: q.lengthMm, count: 1 });
+  }
+  return out;
+}
 
 /** 결과에 들어가지 못한 것 — 화면·PDF·엑셀·복사에 같은 문장으로 적는다 */
 export function omissions(all: Prepared[], list: SectionResult[], isKo: boolean): string[] {
   return all.flatMap((p, i) => {
     const name = p.label || (isKo ? `규격 ${i + 1}` : `Section ${i + 1}`), out: string[] = [];
-    if (p.skipped.length) out.push(`${name} — ${isKo ? '읽지 못한 줄' : 'unreadable rows'}: ${p.skipped.join(', ')}`);
+    if (p.skipped.length) out.push(`${name} — ${isKo ? '계산하지 못한 줄' : 'rows left out'}: ${p.skipped.join(', ')}`);
     if (p.parts.length && !list.some((x) => x.prep.section.id === p.section.id)) {
       out.push(`${name} — ${isKo ? '원자재 길이나 조건이 맞지 않아 계산 못 함' : 'not calculated, check stock length and settings'}: ${p.parts.map((q) => `[${q.mark}] ${fmtLenU(q.len, p.units)} × ${q.qty}`).join(', ')}`);
     }
     const un = list.find((x) => x.prep.section.id === p.section.id)?.result.unplaced ?? [];
-    const marks = new Map(p.parts.map((q) => [q.id, q.mark]));
-    if (un.length) out.push(`${name} — ${isKo ? '원자재보다 긴 부재' : 'longer than the stock'}: ${un.map((q) => `[${marks.get(q.partId)}] ${fmtLenU(q.lengthMm, p.units)} × ${q.qty}`).join(', ')}`);
+    const marks = markMap(p, list.find((x) => x.prep.section.id === p.section.id)?.result);
+    if (un.length) out.push(`${name} — ${isKo ? '들어갈 자재가 없는 부재' : 'no stock long enough'}: ${un.map((q) => `[${marks.get(q.partId)}] ${fmtLenU(q.lengthMm, p.units)} × ${q.qty}`).join(', ')}`);
     return out;
   });
 }
 
-/** 본 번호 범위: 배치 순서대로 #1~#3, #4 … */
-export function barRanges(r: NestResult): string[] {
-  let n = 0;
-  return r.patterns.map((p) => { const from = n + 1; n += p.bars; return p.bars > 1 ? `#${from}~#${n}` : `#${from}`; });
+/** 본 번호 범위: 배치 순서대로 #1~#3, #4 … 보유 토막은 따로 '토막 1' (영문 R1) */
+export function barRanges(r: PlanResult, isKo: boolean): string[] {
+  let n = 0, o = 0;
+  return r.patterns.map((p) => {
+    const from = (p.owned ? o : n) + 1, to = from + p.bars - 1, pre = p.owned ? (isKo ? '토막 ' : 'R') : '#';
+    if (p.owned) o = to; else n = to;
+    return to > from ? `${pre}${from}~${p.owned && isKo ? '' : pre}${to}` : `${pre}${from}`;
+  });
 }

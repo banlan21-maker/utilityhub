@@ -49,8 +49,8 @@
 .need { font-size: 1.05rem; font-weight: 700; color: var(--text-primary); }
 .need b { color: var(--color-primary); }
 
-.weights { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); margin: 0; border: 1px solid var(--border); border-radius: 0.8rem; overflow: hidden; background: var(--border); gap: 1px; }
-.weights > div { background: var(--surface); padding: 0.6rem 0.75rem; }
+.weights { display: flex; flex-wrap: wrap; margin: 0; border: 1px solid var(--border); border-radius: 0.8rem; overflow: hidden; background: var(--border); gap: 1px; }
+.weights > div { flex: 1 1 135px; background: var(--surface); padding: 0.6rem 0.75rem; }
 .weights dt { font-size: 0.76rem; color: var(--text-secondary); }
 .weights dd { margin: 0.1rem 0 0; font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .weights .yield dd { color: var(--color-primary); }
@@ -77,3 +77,18 @@
 .table :is(th, td):first-child { text-align: left; }
 .table tr:last-child td { border-bottom: none; }
 .omitted { margin: 0.4rem 0 0; padding-left: 1.1rem; overflow-wrap: anywhere; }
+
+/* 추가 조건: 보유 잔재 · 이어붙이기 · 사선 */
+.option { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.9rem; border: 1px solid var(--border); border-radius: 0.8rem; background: var(--surface-hover); min-width: 0; }
+.option p { margin: 0; }
+.owned_row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 40px; gap: 0.45rem; align-items: center; }
+.owned_row input { min-width: 0; }
+.angles { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; padding: 0 0 0.5rem 0.6rem; border-left: 3px solid var(--border); }
+.angle { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); min-width: 0; }
+.angle select { padding-left: 0.6rem; }
+@media (max-width: 640px) { .angles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .angle:last-child { grid-column: 1 / -1; } }
+.bar_miter { position: relative; display: block; }
+.bar_miter .trim { position: absolute; inset: 0 auto 0 0; }
+.miter_svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.miter_svg polygon { stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.miter_piece { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 700; white-space: nowrap; overflow: hidden; }

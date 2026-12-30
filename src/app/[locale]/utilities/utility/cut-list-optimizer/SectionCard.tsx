@@ -5,8 +5,8 @@ import { Plus, Trash2 } from 'lucide-react';
 import { ui } from '@/app/components/ui';
 import { PRESETS, SAMPLE_DIMS, shapeDef, type DimKey } from '@/lib/metalWeight';
 import {
-  BAR_SHAPES, MATERIALS, STD_LENGTHS, defaultStocks, fmtLenU, newPart, parseLen, parseQty, presetText, sectionLabel, unitMass, withFillet, MAX_LEN, MAX_QTY,
-  type BarShape, type PartRow, type Prepared, type SectionState, type Units,
+  BAR_SHAPES, MATERIALS, STD_LENGTHS, defaultMinPiece, defaultStocks, miterFaces, newOwned, parseAngle, fmtLenU, newPart, parseLen, parseQty, presetText, sectionLabel, unitMass, withFillet, MAX_LEN, MAX_QTY,
+  type BarShape, type OwnedRow, type PartRow, type Prepared, type SectionState, type Units,
 } from './model';
 import { SHAPE_NAMES, issueText } from './text';
 import s from './cut-list-optimizer.module.css';
@@ -53,6 +53,10 @@ export default function SectionCard({ index, x, units, isKo, prep, autoMark, onC
     const hit = groups?.flatMap((g) => g.items).find((p) => p.label === label);
     set({ dims: hit ? presetText(hit.dims, units) : {}, autoR: true });
   };
+  const setOwned = (oid: string, patch: Partial<OwnedRow>) => set({ owned: x.owned?.map((o) => (o.id === oid ? { ...o, ...patch } : o)) });
+  const badAngle = (v?: string) => Number.isNaN(parseAngle(v));
+  const faces = miterFaces(x), face = faces.find((f) => f.key === x.face) ?? faces[0];
+  const faceName = (k: DimKey) => (DIM_NAMES[x.shape]?.[k]?.[isKo ? 0 : 1] ?? k);
   const editDim = (k: DimKey, value: string) => {
     if (x.shape === 'custom') return;
     const { optional } = shapeDef(x.shape), dims = { ...x.dims, [k]: value };
@@ -84,7 +88,7 @@ export default function SectionCard({ index, x, units, isKo, prep, autoMark, onC
           <select id={id('shape')} className={ui.input} value={x.shape} onChange={(e) => {
             const shape = e.target.value as BarShape;
             // 길이를 직접 고르지 않았으면 새 종류의 기본 길이로
-            set({ shape, dims: {}, stocks: String(x.stocks) === String(defaultStocks(units, x.shape)) ? defaultStocks(units, shape) : x.stocks });
+            set({ shape, dims: {}, face: undefined, stocks: String(x.stocks) === String(defaultStocks(units, x.shape)) ? defaultStocks(units, shape) : x.stocks });
           }}>
             {BAR_SHAPES.map((k) => <option key={k} value={k}>{SHAPE_NAMES[k][isKo ? 0 : 1]}</option>)}
           </select>
@@ -196,10 +200,88 @@ export default function SectionCard({ index, x, units, isKo, prep, autoMark, onC
               <input className={`${ui.input} ${badQty(p.qty) ? s.bad : ''}`} aria-invalid={badQty(p.qty)} aria-label={L(`${i + 1}번째 부재 수량`, `Part ${i + 1} quantity`)} value={p.qty} inputMode="numeric" autoComplete="off" placeholder={i === 0 ? '10' : ''} onChange={(e) => setPart(p.id, { qty: e.target.value })}
                 onKeyDown={(e) => { if (e.key === 'Enter' && i === x.parts.length - 1) set({ parts: [...x.parts, newPart()] }); }} />
               <button type="button" className={s.del} aria-label={L(`${i + 1}번째 부재 삭제`, `Delete part ${i + 1}`)} onClick={() => set({ parts: x.parts.length > 1 ? x.parts.filter((q) => q.id !== p.id) : [newPart()] })}>✕</button>
+              {x.miter && (
+                <div className={s.angles}>
+                  {([['a1', L('왼쪽 각도', 'Left angle')], ['a2', L('오른쪽 각도', 'Right angle')]] as const).map(([k, t]) => (
+                    <label key={k} className={s.angle}>{t}
+                      <span className={ui.inputGroup}><input className={`${ui.input} ${badAngle(p[k]) ? s.bad : ''}`} aria-invalid={badAngle(p[k])} aria-label={L(`${i + 1}번째 부재 ${t}`, `Part ${i + 1} ${t.toLowerCase()}`)} inputMode="decimal" autoComplete="off" placeholder="0" value={p[k] ?? ''} onChange={(e) => setPart(p.id, { [k]: e.target.value })} /><span className={ui.unit}>°</span></span>
+                    </label>
+                  ))}
+                  <label className={s.angle}>{L('사선 모양', 'Miter shape')}
+                    <select className={ui.input} aria-label={L(`${i + 1}번째 부재 사선 모양`, `Part ${i + 1} miter shape`)} value={p.dir ?? 'opp'} onChange={(e) => setPart(p.id, { dir: e.target.value as 'opp' | 'par' })}>
+                      <option value="opp">{L('/ \\ 서로 반대', '/ \\ opposite')}</option>
+                      <option value="par">{L('/ / 나란히', '/ / parallel')}</option>
+                    </select>
+                  </label>
+                </div>
+              )}
             </div>
           ))}
         </div>
         <button type="button" className={`${ui.button} ${ui.secondary} ${ui.sm} ${s.self_start}`} onClick={() => set({ parts: [...x.parts, newPart()] })}><Plus aria-hidden />{L('부재 추가', 'Add part')}</button>
+      </div>
+
+      <div className={s.block}>
+        <h3 className={s.sub}>{L('추가 조건 (필요할 때만)', 'More options')}</h3>
+        <div className={ui.chips} role="group" aria-label={L('추가 조건', 'More options')}>
+          {([
+            ['owned', L('보유 잔재 먼저 쓰기', 'Use remnants first'), !!x.owned, () => set({ owned: x.owned ? undefined : [newOwned()] })],
+            ['splice', L('긴 부재 이어붙이기', 'Splice long parts'), !!x.splice, () => set({ splice: !x.splice })],
+            ['miter', L('사선 절단', 'Miter cuts'), !!x.miter, () => set({ miter: !x.miter })],
+          ] as const).map(([k, t, on, go]) => <button key={k} type="button" aria-pressed={on} className={`${ui.chip} ${on ? ui.chipActive : ''}`} onClick={go}>{t}</button>)}
+        </div>
+
+        {x.owned && (
+          <div className={s.option}>
+            <p className={s.sub}>{L('가지고 있는 토막', 'Remnants on hand')}</p>
+            <div className={s.parts}>
+              {x.owned.map((o, i) => (
+                <div key={o.id} className={s.owned_row}>
+                  <input className={`${ui.input} ${badLen(o.len) ? s.bad : ''}`} aria-invalid={badLen(o.len)} aria-label={L(`${i + 1}번째 토막 길이`, `Remnant ${i + 1} length`)} placeholder={`${L('길이', 'Length')} (${lenUnit})`} inputMode={units === 'metric' ? 'decimal' : 'text'} autoComplete="off" value={o.len} onChange={(e) => setOwned(o.id, { len: e.target.value })} />
+                  <input className={`${ui.input} ${badQty(o.qty) ? s.bad : ''}`} aria-invalid={badQty(o.qty)} aria-label={L(`${i + 1}번째 토막 개수`, `Remnant ${i + 1} quantity`)} placeholder={L('개수 (비우면 1)', 'Qty (blank = 1)')} inputMode="numeric" autoComplete="off" value={o.qty} onChange={(e) => setOwned(o.id, { qty: e.target.value })} />
+                  <button type="button" className={s.del} aria-label={L(`${i + 1}번째 토막 삭제`, `Delete remnant ${i + 1}`)} onClick={() => set({ owned: x.owned!.length > 1 ? x.owned!.filter((q) => q.id !== o.id) : [newOwned()] })}>✕</button>
+                </div>
+              ))}
+            </div>
+            <button type="button" className={`${ui.button} ${ui.secondary} ${ui.sm} ${s.self_start}`} onClick={() => set({ owned: [...x.owned!, newOwned()] })}><Plus aria-hidden />{L('토막 추가', 'Add remnant')}</button>
+            <p className={s.hint}>{L('새로 살 자재가 가장 적어지도록 토막을 씁니다. 끝단 정리 길이는 토막에도 똑같이 뺍니다.', 'Remnants are used to keep new purchases as low as possible. End trim is also taken off each remnant.')}</p>
+          </div>
+        )}
+
+        {x.splice && (
+          <div className={s.option}>
+            <p className={s.sub}>{L('이어붙이기 조건', 'Splice rules')}</p>
+            <div className={s.fields}>
+              <div className={ui.field}>
+                <label className={ui.label} htmlFor={id('mp')}>{L('조각 최소 길이', 'Shortest piece')}</label>
+                <div className={ui.inputGroup}><input id={id('mp')} className={ui.input} autoComplete="off" value={x.minPiece ?? defaultMinPiece(units)} onChange={(e) => set({ minPiece: e.target.value })} /><span className={ui.unit}>{lenUnit}</span></div>
+              </div>
+              <div className={ui.field}>
+                <label className={ui.label} htmlFor={id('gap')}>{L('이음 틈 (용접 간격)', 'Gap at each joint')}</label>
+                <div className={ui.inputGroup}><input id={id('gap')} className={ui.input} autoComplete="off" value={x.gap ?? '0'} onChange={(e) => set({ gap: e.target.value })} /><span className={ui.unit}>{lenUnit}</span></div>
+              </div>
+            </div>
+            <p className={s.hint}>{L('원자재보다 긴 부재만 이음 수가 가장 적게 나눕니다. 최소 길이는 규정값이 아니라 직접 정하는 값입니다. 이음 위치와 용접, 검사 방법은 도면과 시방서로 확인하고 승인받으세요.', 'Only parts longer than the stock are split, with as few joints as possible. The shortest piece is your own limit, not a code value. Joint location, weld and inspection must follow approved drawings.')}</p>
+          </div>
+        )}
+
+        {x.miter && (
+          <div className={s.option}>
+            <p className={s.sub}>{L('사선 방향', 'Miter direction')}</p>
+            {x.shape === 'custom' ? (
+              <div className={ui.field}>
+                <label className={ui.label} htmlFor={id('fd')}>{L('사선이 지나가는 단면 치수', 'Section depth across the miter')}</label>
+                <div className={ui.inputGroup}><input id={id('fd')} className={ui.input} autoComplete="off" value={x.faceDim ?? ''} placeholder={units === 'metric' ? '200' : '8'} onChange={(e) => set({ faceDim: e.target.value })} /><span className={ui.unit}>{units === 'metric' ? 'mm' : 'in'}</span></div>
+              </div>
+            ) : (
+              <div className={ui.chips} role="group" aria-label={L('사선 방향', 'Miter direction')}>
+                {faces.map((f, i) => { const on = x.face ? x.face === f.key : i === 0; return <button key={f.key} type="button" aria-pressed={on} className={`${ui.chip} ${on ? ui.chipActive : ''}`} onClick={() => set({ face: f.key })}>{faceName(f.key)}</button>; })}
+              </div>
+            )}
+            <p className={s.hint}>{L('각도는 직각 절단이 0°입니다. 톱 눈금이 직각을 90°로 적었다면 90에서 뺀 값을 넣으세요(눈금 60° → 30°). 부재 길이는 가장 긴 모서리 길이이고, 같은 각도끼리 맞대어 덜 버리는 배치를 찾습니다.', 'A square cut is 0°. If your saw scale calls a square cut 90°, subtract its reading from 90 (60 on the scale → 30°). Part length is the longest edge (long point), and matching angles are nested to save material.')}
+              {!face.turns.length && ` ${L('이 규격은 뒤집으면 단면이 달라져 넣은 방향 그대로만 배치합니다.', 'This section cannot be turned over, so parts are placed as entered.')}`}{face.approx && ` ${L('사선 방향으로 단면이 대칭이 아니어서 부재 중량은 근삿값입니다.', 'Part weights are approximate because the section is not symmetrical across the miter.')}`}</p>
+          </div>
+        )}
       </div>
 
       {hasRows && prep.issues.filter((k) => k !== 'settings').map((k) => (
@@ -207,8 +289,8 @@ export default function SectionCard({ index, x, units, isKo, prep, autoMark, onC
       ))}
       {prep.tooLongFor !== null && (
         <div className={`${ui.notice} ${ui.red}`} role="status"><div>{L(
-          `원자재(최대 ${fmtLenU(prep.tooLongFor, units)})보다 긴 부재가 있어 배치하지 못합니다. 더 긴 길이를 고르세요. 이어붙이기는 이음 위치를 설계에서 정해야 하므로 자동으로 나누지 않습니다.`,
-          `Some parts are longer than the longest stock (${fmtLenU(prep.tooLongFor, units)}) and cannot be placed. Pick a longer length. Parts are never spliced automatically because the joint position must come from the design.`)}</div></div>
+          `원자재(최대 ${fmtLenU(prep.tooLongFor, units)})보다 긴 부재가 있어 배치하지 못합니다. 더 긴 길이를 고르거나, 이음이 허용되는 부재라면 추가 조건에서 "긴 부재 이어붙이기"를 켜세요.`,
+          `Some parts are longer than the longest stock (${fmtLenU(prep.tooLongFor, units)}) and cannot be placed. Pick a longer length, or turn on “Splice long parts” under More options if splices are allowed.`)}</div></div>
       )}
     </section>
   );

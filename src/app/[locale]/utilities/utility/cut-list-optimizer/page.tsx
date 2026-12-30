@@ -16,8 +16,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     ? '형강 절단 배치 계산기 — H빔·앵글·각관 네스팅, 소요 본수·중량 PDF | Utility Hub'
     : 'Steel Cut List Optimizer — Bar Nesting, Stock Count & Weight (Free PDF) | Utility Hub';
   const description = isKo
-    ? 'H빔·앵글·찬넬·각관·파이프·환봉을 몇 본 사서 어떻게 잘라야 덜 버리는지 계산합니다. 기성 길이와 주문 길이 비교, 본별 절단 배치 그림, 원자재·부재·잔재 중량과 수율, PDF 절단 지시서와 엑셀까지 무료입니다.'
-    : 'Enter part lengths and quantities to see how many bars to buy and how to cut each one. Works with W shapes, angle, channel, HSS, pipe and bar in feet-inches or mm, with kerf, end trim, weights, yield, and free PDF and Excel cut lists.';
+    ? 'H빔·앵글·찬넬·각관·파이프·환봉을 몇 본 사서 어떻게 잘라야 덜 버리는지 계산합니다. 기성 길이와 주문 길이 비교, 본별 절단 배치 그림, 보유 잔재 먼저 쓰기, 사선 절단, 중량과 수율, PDF 절단 지시서와 엑셀까지 무료입니다.'
+    : 'Enter part lengths and quantities to see how many bars to buy and how to cut each one. Works with W shapes, angle, channel, HSS, pipe and bar in feet-inches or mm, with kerf, remnants, miter cuts, weights, and free PDF and Excel cut lists.';
   const canonical = `${BASE}/${locale}${PATH}`;
   return {
     title,

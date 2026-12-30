@@ -29,9 +29,12 @@ function readSaved(): JobState | null {
         && !!x.dims && typeof x.dims === 'object' && Object.values(x.dims).every(str) && Array.isArray(x.stocks) && x.stocks.every((n) => Number.isFinite(n))
         && Array.isArray(x.parts) && x.parts.length > 0 && x.parts.every((p) => str(p.id) && str(p.mark) && str(p.len) && str(p.qty))
         && BAR_SHAPES.includes(x.shape) && MATERIALS.some((m) => m.id === x.material) && ['std', 'order'].includes(x.stockMode)
-        && (x.alt === undefined || (Array.isArray(x.alt?.stocks) && [x.alt.orderMin, x.alt.orderMax, x.alt.orderStep].every(str))));
-    const ids = ok ? [...j.sections.map((x) => x.id), ...j.sections.flatMap((x) => x.parts.map((p) => p.id))] : [];
-    if (new Set(ids).size !== ids.length) return null;
+        && (x.alt === undefined || (Array.isArray(x.alt?.stocks) && x.alt.stocks.every((n) => Number.isFinite(n)) && [x.alt.orderMin, x.alt.orderMax, x.alt.orderStep].every(str)))
+        && [x.miter, x.splice].every((v) => v === undefined || typeof v === 'boolean') && (x.face === undefined || str(x.face)) && x.parts.every((p) => p.dir === undefined || p.dir === 'opp' || p.dir === 'par')
+        && [x.minPiece, x.gap, x.faceDim, ...x.parts.flatMap((p) => [p.a1, p.a2])].every((v) => v === undefined || str(v))
+        && (x.owned === undefined || (Array.isArray(x.owned) && x.owned.every((o) => str(o?.id) && str(o.len) && str(o.qty)))));
+    const ids = ok ? [...j.sections.map((x) => x.id), ...j.sections.flatMap((x) => [...x.parts, ...(x.owned ?? [])].map((p) => p.id))] : [];
+    if (new Set(ids).size !== ids.length || ids.some((v) => !/^[\w-]+$/.test(v))) return null;
     return ok ? j : null;
   } catch { return null; }
 }
@@ -144,7 +147,7 @@ export default function CutListClient({ header, seo }: { header: React.ReactNode
   const fileName = () => (job.title.trim() || L('절단지시서', 'cut-list')).replace(/[\\/:*?"<>|]/g, '_').slice(0, 60);
 
   const onPaste = () => {
-    const { rows, bad } = parsePaste(paste, u);
+    const { rows, bad } = parsePaste(paste, u, job.sections.some((x) => x.miter));
     if (rows.length) { setJob(applyPaste(job, rows)); setPaste(bad.join('\n')); }
     setPasteMsg(!rows.length ? { ok: false, text: L('읽을 수 있는 줄이 없습니다. 규격, 길이, 수량 순서인지 확인하세요.', 'No readable rows. Check the order: section, length, quantity.') }
       : bad.length ? { ok: false, text: L(`${rows.length}줄을 넣었습니다. 못 읽은 ${bad.length}줄은 칸에 남겨 두었습니다.`, `Added ${rows.length} rows. ${bad.length} unreadable rows are still in the box.`) }
@@ -209,10 +212,10 @@ export default function CutListClient({ header, seo }: { header: React.ReactNode
         </div>
         {pasteOpen && (
           <div className={s.paste}>
-            <label className={ui.label} htmlFor="cl-paste">{L('엑셀 칸 순서: 규격, 길이, 수량, 부재번호(선택)', 'Columns: section, length, quantity, mark (optional)')}</label>
+            <label className={ui.label} htmlFor="cl-paste">{L('엑셀 칸 순서: 규격, 길이, 수량, 부재번호(선택), 왼쪽 각도·오른쪽 각도(사선일 때)', 'Columns: section, length, quantity, mark (optional), left and right angle (miters only)')}</label>
             <textarea id="cl-paste" className={`${ui.input} ${s.textarea}`} rows={5} value={paste} spellCheck={false}
               placeholder={u === 'metric' ? 'H-200x100x5.5x8\t2190\t18\tA1\nL-50x50x5\t850\t24\tB1' : `W8x31\t12' 6\t8\tA1\nL3x3x1/4\t2' 9\t24\tB1`} onChange={(e) => setPaste(e.target.value)} />
-            <p className={s.hint}>{L('규격이 같은 줄끼리 자동으로 묶습니다. 규격 칸 없이 길이와 수량만 붙여넣으면 마지막 규격에 들어갑니다.', 'Rows with the same section are grouped. Rows with only length and quantity go to the last section.')}</p>
+            <p className={s.hint}>{L('규격이 같은 줄끼리 자동으로 묶습니다. 규격 칸 없이 길이와 수량만 붙여넣으면 마지막 규격에 들어갑니다. 각도는 사선 절단을 켰거나, 제목 줄에 각도가 있거나, 45°처럼 적었을 때만 읽습니다.', 'Rows with the same section are grouped. Rows with only length and quantity go to the last section. Angles are read when Miter cuts is on, the header names them, or they carry a ° sign.')}</p>
             <button type="button" className={`${ui.button} ${ui.primary} ${s.self_start}`} disabled={!paste.trim()} onClick={onPaste}>{L('목록에 넣기', 'Add rows')}</button>
             {pasteMsg && <div className={`${ui.notice} ${pasteMsg.ok ? ui.green : ui.amber}`} role="status"><div>{pasteMsg.text}</div></div>}
           </div>
@@ -262,12 +265,12 @@ export default function CutListClient({ header, seo }: { header: React.ReactNode
         ) : (
           <>
             <div className={s.big_grid} aria-live="polite">
-              <div className={`${ui.result} ${s.big}`}><div className={ui.resultLabel}>{L('필요한 원자재', 'Bars needed')}</div><div className={ui.resultValue}>{t.bars.toLocaleString('en-US')}{L('본', '')}</div></div>
-              <div className={`${ui.result} ${s.big}`}><div className={ui.resultLabel}>{t.weights.stock ? L('원자재 중량', 'Stock weight') : L('원자재 길이', 'Stock length')}</div><div className={ui.resultValue}>{t.weights.stock ? fmtWt(t.weights.stock, u) : fmtTotalLen(t.stockLen, u)}</div></div>
-              <div className={`${ui.result} ${s.big}`}><div className={ui.resultLabel}>{t.weights.stock ? L('절단 후 부재 중량', 'Finished parts') : L('부재 길이', 'Parts length')}</div><div className={ui.resultValue}>{t.weights.stock ? fmtWt(t.weights.parts, u) : fmtTotalLen(t.partLen, u)}</div></div>
+              <div className={`${ui.result} ${s.big}`}><div className={ui.resultLabel}>{t.ownedBars ? L('새로 살 원자재', 'New bars to buy') : L('필요한 원자재', 'Bars needed')}</div><div className={ui.resultValue}>{t.bars.toLocaleString('en-US')}{L('본', '')}</div></div>
+              <div className={`${ui.result} ${s.big}`}><div className={ui.resultLabel}>{t.hasWt ? L('원자재 중량', 'Stock weight') : L('원자재 길이', 'Stock length')}</div><div className={ui.resultValue}>{t.hasWt ? fmtWt(t.weights.stock, u) : fmtTotalLen(t.stockLen, u)}</div></div>
+              <div className={`${ui.result} ${s.big}`}><div className={ui.resultLabel}>{t.hasWt ? L('절단 후 부재 중량', 'Finished parts') : L('부재 길이', 'Parts length')}</div><div className={ui.resultValue}>{t.hasWt ? fmtWt(t.weights.parts, u) : fmtTotalLen(t.partLen, u)}</div></div>
               <div className={`${ui.result} ${s.big}`}><div className={ui.resultLabel}>{L('수율', 'Yield')}</div><div className={ui.resultValue}>{fmtPct(t.yield)}</div></div>
             </div>
-            {t.unknown && t.weights.stock > 0 && <div className={`${ui.notice} ${ui.amber}`}><div>{L('단위중량을 모르는 규격이 있어 중량 합계에서 빠졌습니다.', 'Sections without a unit weight are left out of the weight totals.')}</div></div>}
+            {t.unknown && t.hasWt && <div className={`${ui.notice} ${ui.amber}`}><div>{L('단위중량을 모르는 규격이 있어 중량 합계에서 빠졌습니다.', 'Sections without a unit weight are left out of the weight totals.')}</div></div>}
             {omittedBox}
             <div className={s.actions}>
               <button type="button" className={`${ui.button} ${ui.primary}`} disabled={!!saving} onClick={() => onSave('pdf')}><FileDown aria-hidden />{saving === 'pdf' ? L('만드는 중…', 'Creating…') : L('PDF 내려받기', 'Download PDF')}</button>
