@@ -103,6 +103,7 @@ const FILL_ORDER: string[] = [
   'utilities/utility/wire-size-calc',
   'utilities/utility/cable-tray-calc',
   'utilities/utility/metal-weight-calc',
+  'utilities/utility/cut-list-optimizer',
   'utilities/utility/concrete-calc',
   'utilities/utility/sling-angle-calc',
   'utilities/utility/interior-material-calc',
@@ -499,7 +500,15 @@ export const TOOL_RELATIONS: Record<string, string[]> = {
     'utilities/utility/metal-weight-calc',
     'utilities/utility/elbow-offset',
   ],
+  'utilities/utility/cut-list-optimizer': [
+    'utilities/utility/metal-weight-calc',
+    'utilities/utility/sling-angle-calc',
+    'utilities/utility/paint-calc',
+    'utilities/utility/elbow-offset',
+    'utilities/utility/unit-converter',
+  ],
   'utilities/utility/metal-weight-calc': [
+    'utilities/utility/cut-list-optimizer',
     'utilities/utility/paint-calc',
     'utilities/utility/sling-angle-calc',
     'utilities/utility/piping-calc',
@@ -525,11 +534,13 @@ export const TOOL_RELATIONS: Record<string, string[]> = {
   ],
   'utilities/utility/elbow-offset': [
     'utilities/utility/piping-calc',
+    'utilities/utility/cut-list-optimizer',
     'utilities/utility/metal-weight-calc',
     'utilities/utility/construction-dictionary',
   ],
   'utilities/utility/sling-angle-calc': [
     'utilities/utility/metal-weight-calc',
+    'utilities/utility/cut-list-optimizer',
     'utilities/utility/unit-converter',
     'utilities/utility/concrete-calc',
     'utilities/utility/construction-dictionary',

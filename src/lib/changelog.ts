@@ -13,6 +13,8 @@ export interface ChangeEntry {
 }
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-30', type: 'new', href: '/utilities/utility/cut-list-optimizer', ko: '형강 절단 배치 계산기 — H빔·앵글·각관·환봉 필요 본수, 본별 절단 배치 그림, 원자재·부재 중량, PDF 절단 지시서와 엑셀', en: 'Steel Cut List Optimizer — bars to buy, a cut plan for each bar, weights and yield, with PDF and Excel export' },
+  { date: '2026-12-30', type: 'fix', href: '/utilities/utility/conduit-bend-calc', ko: '전선관 벤딩 계산기 — 11/16, 15/16처럼 분자가 두 자리인 인치 분수를 1 1/16로 잘못 읽던 오류 수정', en: 'Conduit Bending Calculator — fractions such as 11/16 and 15/16 were read as 1 1/16 and 1 5/16; now read correctly' },
   { date: '2026-12-27', type: 'fix', href: '/utilities/finance/alba-pay-calc', ko: '알바 급여·주휴수당 계산기 — 전에 쓰던 사람도 해가 바뀌면 새해 최저시급으로 자동으로 넘어가게 수정', en: 'Part-Time Pay Calculator — returning users now move to the new year’s minimum wage automatically' },
   { date: '2026-12-27', type: 'update', href: '/utilities/utility/cable-tray-calc', ko: '케이블 트레이 가공 계산기 — 연결판 없이 레일을 겹쳐 볼트로 조이는 방식 추가: 테두리 제거 폭, 볼트 구멍 위치, 절단선 간격과 3D 작업 순서', en: 'Cable Tray Bend Calculator — new overlap-and-bolt option for ladder tray: flange removal, bolt hole positions, cut spacing and 3D steps' },
   { date: '2026-12-27', type: 'update', href: '/utilities/finance/freelance-rate-calculator', ko: '프리랜서 단가 계산기 — 세금을 내고도 목표 금액이 실제로 남도록 총수입을 역산하는 방식으로 변경', en: 'Freelance Rate Calculator — now solves for the gross income that really leaves your target after tax' },

@@ -145,6 +145,10 @@
       "title": "Metal Weight & Area Calculator",
       "desc": "Weight per metre, paint area and cost for 12 metal shapes with KS sizes including fillets; diagram marks t1 (web) and t2 (flange)."
     },
+    "cut-list-optimizer": {
+      "title": "Steel Cut List Optimizer",
+      "desc": "How many stock lengths to buy and how to cut each bar with the least waste, with weights, yield, and PDF and Excel cut lists."
+    },
     "conduit-bend-calc": {
       "title": "Conduit Bending Calculator",
       "desc": "Where to mark EMT for offsets, 3- and 4-point saddles and 90° stubs, with bender multipliers, shrink and take-up."
