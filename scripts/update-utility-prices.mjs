@@ -38,7 +38,15 @@ const replaceBlock = (name, edit) => {
   if (!date || !file) fail('서울도시가스 요금표에서 단가표 첨부나 기준일을 찾지 못했습니다(페이지 구조 변경 가능).');
   const pdfRes = await fetch(`https://www.seoulgas.co.kr/common/fileDownload?fileProgram=gas&fileId=${file[1]}&fileSeq=${file[2]}`, { headers: UA });
   if (!pdfRes.ok) fail(`서울도시가스 단가표 PDF HTTP ${pdfRes.status}`);
-  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  let getDocument;
+  try {
+    ({ getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs'));
+  } catch {
+    // Actions에는 의존성이 설치돼 있지 않다. package.json과 같은 버전을 임시 폴더에 설치한다.
+    const { execSync } = await import('node:child_process');
+    execSync('npm install --prefix /tmp/utilityhub-pdfjs --ignore-scripts pdfjs-dist@5.5.207', { stdio: 'inherit' });
+    ({ getDocument } = await import('/tmp/utilityhub-pdfjs/node_modules/pdfjs-dist/legacy/build/pdf.mjs'));
+  }
   const doc = await getDocument({ data: new Uint8Array(await pdfRes.arrayBuffer()) }).promise;
   const items = [];
   for (let p = 1; p <= doc.numPages; p++) {
