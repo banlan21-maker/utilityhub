@@ -112,7 +112,8 @@ if ([1, 4, 7, 10].includes(month) || process.env.FORCE_ELECTRICITY === '1') {
 {
   const year = new Date().getUTCFullYear();
   const months = [];
-  for (const y of [year - 1, year]) {
+  // 연초에는 작년 12월 값이 아직 안 나와 12개월치가 전전년까지 걸쳐 있다
+  for (const y of [year - 2, year - 1, year]) {
     const res = await fetch(`https://www.kpx.or.kr/smpMonthly.es?mid=a30303000000&device=mbl&smp_year=${y}`, { headers: UA });
     if (!res.ok) fail(`전력거래소 SMP 월평균 HTTP ${res.status}`);
     const t = toText(await res.text());
