@@ -26,16 +26,35 @@ const replaceBlock = (name, edit) => {
 };
 
 // ───── 서울 도시가스 ─────
+// 요금표 페이지에는 표가 없고 단가표 PDF 첨부만 있다. 첨부를 내려받아 주택용 취사 행의 변경후 단가를 읽는다.
 {
   const res = await fetch('https://www.seoulgas.co.kr/mobile/payment/gasPayTable', { headers: UA });
   if (!res.ok) fail(`서울도시가스 요금표 HTTP ${res.status}`);
-  const t = toText(await res.text());
-  const price = t.match(/주택용 취사 ([\d.]+) ([\d.]+)/);
-  const date = t.match(/(\d{4})년\s?(\d{2})월\s?(\d{2})일 단가표\(서울지역\)/);
-  if (!price || !date) fail('서울도시가스 요금표에서 주택용 단가나 기준일을 찾지 못했습니다(페이지 구조 변경 가능).');
-  const perMJ = Number(price[2]); // 변경후 단가
-  if (!(perMJ > 10 && perMJ < 60)) fail(`도시가스 단가가 비정상입니다: ${price[2]}`);
-  const asOf = `${date[1]}-${date[2]}-${date[3]}`;
+  const html = await res.text();
+  const t = toText(html);
+  const date = t.match(/(\d{4})년\s?(\d{1,2})월\s?(\d{1,2})일 단가표\(서울지역\)/);
+  const file = html.match(/fileDownload\(\\?'gas\\?',\s*\\?'(\d+)\\?',\s*\\?'(\d+)\\?'\)/)
+    || html.replace(/&#39;/g, "'").match(/fileDownload\('gas',\s*'(\d+)',\s*'(\d+)'\)/);
+  if (!date || !file) fail('서울도시가스 요금표에서 단가표 첨부나 기준일을 찾지 못했습니다(페이지 구조 변경 가능).');
+  const pdfRes = await fetch(`https://www.seoulgas.co.kr/common/fileDownload?fileProgram=gas&fileId=${file[1]}&fileSeq=${file[2]}`, { headers: UA });
+  if (!pdfRes.ok) fail(`서울도시가스 단가표 PDF HTTP ${pdfRes.status}`);
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const doc = await getDocument({ data: new Uint8Array(await pdfRes.arrayBuffer()) }).promise;
+  const items = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    const tc = await (await doc.getPage(p)).getTextContent();
+    items.push(...tc.items.filter(i => i.str && i.str.trim()));
+  }
+  // '취사' 라벨과 같은 줄(y가 가까운)에 있는 숫자 중 변경후 열(오른쪽 두 번째 숫자)을 쓴다
+  const label = items.find(i => i.str.trim() === '취사');
+  const row = label && items
+    .filter(i => Math.abs(i.transform[5] - label.transform[5]) < 4 && /^[\d.]+$/.test(i.str.trim()))
+    .sort((a, b) => a.transform[4] - b.transform[4]);
+  const price = row && row.length >= 2 ? row[1].str.trim() : null;
+  if (!price) fail('서울도시가스 단가표 PDF에서 주택용 취사 단가를 찾지 못했습니다(페이지 구조 변경 가능).');
+  const perMJ = Number(price); // 변경후 단가
+  if (!(perMJ > 10 && perMJ < 60)) fail(`도시가스 단가가 비정상입니다: ${price}`);
+  const asOf = `${date[1]}-${date[2].padStart(2, '0')}-${date[3].padStart(2, '0')}`;
   replaceBlock('CITY_GAS', b => {
     const cur = Number((b.match(/perMJ: ([\d.]+)/) || [])[1]);
     if (cur === perMJ) { note(`도시가스 변동 없음: ${perMJ}원/MJ (${asOf} 단가표)`); return b; }
